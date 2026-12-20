@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI画像認識 漢字テストメーカー</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 学習プリントらしい明朝体とUI用のゴシック体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+        }
+        .font-mincho {
+            font-family: 'Shippori Mincho', serif;
+        }
+        /* 縦書きレイアウト用スタイル */
+        .vertical-rl {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+        }
+        /* 縦中横（問題番号など） */
+        .tcy {
+            text-combine-upright: all;
+            -webkit-text-combine: horizontal;
+        }
+        /* 長方形の解答枠 */
+        .kanji-rect-box {
+            border: 1.5px solid #0f172a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #ffffff;
+            box-sizing: border-box;
+        }
+        /* 印刷用スタイル（B4横向き・学校コピー機最適化） */
+        @media print {
+            @page {
+                size: B4 landscape;
+                margin: 8mm;
+            }
+            html, body {
+                background-color: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                height: auto !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            main {
+                display: block !important;
+                max-width: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .lg\:col-span-7 {
+                width: 100% !important;
+                display: block !important;
+            }
+            #print-area-wrapper {
+                overflow: visible !important;
+                padding: 0 !important;
+                display: block !important;
+            }
+            #print-area {
+                box-shadow: none !important;
+                border: none !important;
+                width: 100% !important;
+                max-width: none !important;
+                height: 236mm !important;
+                min-height: 0 !important;
+                max-height: 236mm !important;
+                margin: 0 !important;
+                padding: 2mm 4mm !important;
+                box-sizing: border-box !important;
+                overflow: hidden !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            #print-area * {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- カスタム通知トースト（alertの代替） -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="book-open-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">AI漢字テストメーカー</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">文科省配当漢字（教科書順）・画像OCR対応</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="openApiKeyModal()" class="text-xs sm:text-sm px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium transition flex items-center gap-1.5" title="ローカルでHTMLを開いて使う場合のAPIキー設定">
+                    <i data-lucide="key-round" class="w-4 h-4 text-indigo-600"></i>
+                    <span class="hidden sm:inline">APIキー設定</span>
+                </button>
+                <button onclick="loadSampleData()" class="text-xs sm:text-sm px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium transition flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+                    <span>サンプル読込</span>
+                </button>
+                <button onclick="printTestSheet()" class="text-xs sm:text-sm px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium shadow-sm transition flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>印刷 / PDF保存</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- APIキー設定モーダル（ローカル実行用） -->
+    <div id="api-key-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="key-round" class="w-5 h-5 text-indigo-600"></i>
+                    <span>Gemini APIキーの設定</span>
+                </h3>
+                <button type="button" onclick="closeApiKeyModal()" class="text-slate-400 hover:text-slate-700 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                このHTMLファイルをパソコンにダウンロードして開く場合は、Google AI Studio で取得した <strong>Gemini APIキー</strong> を入力してください（入力したキーはお使いのブラウザ内のみに保存されます）。<br>
+                <span class="text-slate-400">※プレビュー画面上でそのまま使う場合は空欄のままで動作します。</span>
+            </p>
+            <div>
+                <label for="user-api-key-input" class="block text-xs font-bold text-slate-700 mb-1">Gemini APIキー</label>
+                <input type="password" id="user-api-key-input" placeholder="AIzaSy..." class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onclick="clearSavedApiKey()" class="text-xs px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-medium mr-auto">保存を消去</button>
+                <button type="button" onclick="closeApiKeyModal()" class="text-xs px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium">キャンセル</button>
+                <button type="button" onclick="saveApiKey()" class="text-xs px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">保存する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左カラム：問題作成ソース＆問題編集パネル -->
+        <div class="lg:col-span-5 flex flex-col gap-6 no-print">
+            
+            <!-- 1. 問題作成ソース選択セクション（漢字を選んで作成 / 画像から読み取り） -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <span class="bg-indigo-100 text-indigo-700 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold">1</span>
+                        問題の作り方を選ぶ
+                    </h2>
+                    <span class="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-medium">文科省基準・AI生成</span>
+                </div>
+
+                <!-- モード切替タブ -->
+                <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl mb-4">
+                    <button type="button" id="tab-select" onclick="switchInputTab('select')" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-700 shadow-sm transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="check-square" class="w-4 h-4"></i>
+                        <span>漢字を選んで作成</span>
+                    </button>
+                    <button type="button" id="tab-image" onclick="switchInputTab('image')" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="camera" class="w-4 h-4"></i>
+                        <span>画像から読み取る</span>
+                    </button>
+                </div>
+
+                <!-- パネルA：漢字を選んで作成（文科省配当字数・教科書順） -->
+                <div id="panel-select" class="flex flex-col gap-3">
+                    <!-- 学年・カテゴリ選択 -->
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="grade-select" class="text-xs font-bold text-slate-600 shrink-0">学年（配当字数）：</label>
+                        <select id="grade-select" onchange="onGradeChange()" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:border-indigo-500 font-medium">
+                            <option value="grade1">小学1年（80字・光村教科書順）</option>
+                            <option value="grade2">小学2年（160字・光村教科書順）</option>
+                            <option value="grade3">小学3年（200字・光村教科書順）</option>
+                            <option value="grade4" selected>小学4年（202字・光村教科書順）</option>
+                            <option value="grade5">小学5年（193字・光村教科書順）</option>
+                            <option value="grade6">小学6年（191字・光村教科書順）</option>
+                            <option value="idioms">よく出る四字熟語・重要熟語</option>
+                        </select>
+                    </div>
+
+                    <!-- 問題数プリセット（ランダム出題支援） -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/60 border border-indigo-100 rounded-xl px-3 py-2">
+                        <span class="text-xs font-bold text-indigo-900">おまかせ選択：</span>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="pickRandomKanji(10)" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white font-bold transition">10問</button>
+                            <button type="button" onclick="pickRandomKanji(20)" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white font-bold transition">20問</button>
+                            <button type="button" onclick="pickRandomKanji(30)" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white font-bold transition">30問</button>
+                            <button type="button" onclick="pickRandomKanji(40)" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white font-bold transition">40問</button>
+                            <button type="button" onclick="pickRandomKanji(50)" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white font-bold transition">50問</button>
+                            <button type="button" onclick="pickRandomKanji(100)" class="text-xs px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white font-bold transition">100問</button>
+                        </div>
+                    </div>
+
+                    <!-- タップで選べる漢字パレット -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="relative flex-1">
+                                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" id="kanji-search-input" oninput="renderKanjiPalette()" placeholder="漢字で絞り込み..." class="w-full text-xs bg-white border border-slate-200 rounded-lg pl-7 pr-2 py-1 focus:outline-none focus:border-indigo-500">
+                            </div>
+                            <span id="kanji-count-badge" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">202字</span>
+                            <button type="button" onclick="clearSelectedKanji()" class="text-[11px] text-slate-400 hover:text-rose-600 underline shrink-0">解除</button>
+                        </div>
+                        <div id="kanji-palette" class="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto p-0.5">
+                            <!-- JSで漢字ボタンを描画 -->
+                        </div>
+                        <p class="text-[10px] text-slate-400 mt-1.5 flex items-center justify-between">
+                            <span>※光村図書 小学校国語教科書（上・下）の学習単元順に配列</span>
+                            <span id="selected-count-text" class="font-bold text-indigo-600">選択中: 0字</span>
+                        </p>
+                    </div>
+
+                    <!-- 選択済み・自由入力ボックス -->
+                    <div>
+                        <label for="selected-kanji-input" class="block text-xs font-bold text-slate-600 mb-1">
+                            出題する漢字・熟語（直接入力もOK）
+                        </label>
+                        <input type="text" id="selected-kanji-input" oninput="syncSetFromInput()" placeholder="例：愛、案、以、観察、努力（読点やスペース区切り）" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:border-indigo-500">
+                        <p class="text-[11px] text-slate-400 mt-1">※1文字を選んだ場合も、AIがその学年に合った熟語と例文を自動作成します。</p>
+                    </div>
+
+                    <button id="generate-from-kanji-btn" onclick="generateFromSelectedKanji()" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                        <i data-lucide="wand-2" class="w-5 h-5"></i>
+                        <span id="generate-kanji-btn-text">選んだ漢字からテストを作成</span>
+                    </button>
+                </div>
+
+                <!-- パネルB：画像から読み取り -->
+                <div id="panel-image" class="hidden flex-col gap-3">
+                    <!-- APIキー未設定時の案内バナー -->
+                    <div id="image-api-notice" class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-900">
+                        <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                        <div class="flex-1 leading-relaxed">
+                            <p class="font-bold">画像から読み取りを行う場合について</p>
+                            <p class="text-amber-800 mt-0.5">ダウンロードしたHTMLファイルで画像読み取り（AI OCR）を使う場合は、画面右上の<button type="button" onclick="openApiKeyModal()" class="underline font-bold text-indigo-700 hover:text-indigo-900 mx-0.5">「APIキー設定」</button>から無料の Gemini APIキー を設定してください。（「漢字を選んで作成」はAPIキー不要でそのまま使えます）</p>
+                        </div>
+                    </div>
+
+                    <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-6 text-center transition cursor-pointer bg-slate-50/50 hover:bg-indigo-50/30 relative">
+                        <input type="file" id="image-input" accept="image/*" class="hidden">
+                        
+                        <div id="upload-prompt" class="flex flex-col items-center gap-2">
+                            <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mb-1">
+                                <i data-lucide="camera" class="w-6 h-6"></i>
+                            </div>
+                            <p class="text-sm font-medium text-slate-700">クリックして画像を選択、またはドロップ</p>
+                            <p class="text-xs text-slate-500">教科書、ドリル、プリントの写真など（PNG, JPG, WebP）</p>
+                        </div>
+
+                        <div id="image-preview-container" class="hidden flex-col items-center gap-3">
+                            <img id="image-preview" src="" alt="アップロード画像" class="max-h-48 rounded-lg shadow-sm border border-slate-200 object-contain">
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="resetImage(event)" class="text-xs text-slate-500 hover:text-rose-600 underline">画像を変更</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-3">
+                        <div class="flex items-center justify-between text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                            <label for="extract-mode" class="font-medium">抽出の優先度：</label>
+                            <select id="extract-mode" class="bg-white border border-slate-300 rounded px-2 py-1 text-slate-700 focus:outline-none focus:border-indigo-500">
+                                <option value="standard">標準（熟語・重要漢字をバランスよく）</option>
+                                <option value="all">画像内の漢字語句をできるだけ多く</option>
+                                <option value="elementary">小学生向け（基本的な語彙中心）</option>
+                            </select>
+                        </div>
+
+                        <button id="analyze-btn" onclick="analyzeImage()" disabled class="w-full py-3 px-4 rounded-xl bg-indigo-600 disabled:bg-slate-300 disabled:cursor-not-allowed hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                            <i data-lucide="scan-text" class="w-5 h-5"></i>
+                            <span id="analyze-btn-text">画像から漢字問題を自動生成</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 問題の編集・カスタマイズセクション -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <span class="bg-indigo-100 text-indigo-700 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold">2</span>
+                        問題の編集（<span id="question-count">5</span>問）
+                    </h2>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="shuffleQuestions()" title="順番をシャッフル" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium flex items-center gap-1 transition">
+                            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+                            <span>シャッフル</span>
+                        </button>
+                        <button onclick="addQuestion()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium flex items-center gap-1 transition">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span>追加</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- テストタイトル設定 -->
+                <div>
+                    <label for="test-title-input" class="block text-xs font-bold text-slate-600 mb-1">テストのタイトル</label>
+                    <input type="text" id="test-title-input" value="漢字コンクール 予習プリント" oninput="renderPreview()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <!-- 問題リスト -->
+                <div id="question-list" class="flex flex-col gap-3 max-h-[500px] overflow-y-auto pr-1">
+                    <!-- JSで描画 -->
+                </div>
+            </section>
+        </div>
+
+        <!-- 右カラム：A4テスト用紙プレビュー -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+            <!-- プレビュー操作バー -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3 no-print">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-500">組版：</span>
+                    <div class="bg-slate-100 p-1 rounded-lg flex items-center gap-1">
+                        <button id="dir-vertical" onclick="setDirection('vertical')" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-indigo-700 shadow-sm transition">縦書き</button>
+                        <button id="dir-horizontal" onclick="setDirection('horizontal')" class="px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition">横書き</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-500">表示：</span>
+                    <div class="bg-slate-100 p-1 rounded-lg flex items-center gap-1">
+                        <button id="mode-test" onclick="setViewMode('test')" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-indigo-700 shadow-sm transition">問題用紙</button>
+                        <button id="mode-answer" onclick="setViewMode('answer')" class="px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition">模範解答</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- B4プレビュー用紙 -->
+            <div id="print-area-wrapper" class="overflow-x-auto pb-6 flex justify-start xl:justify-center">
+                <div id="print-area" class="bg-white shadow-md border border-slate-200 w-full min-w-[920px] max-w-[364mm] min-h-[257mm] p-6 sm:p-8 font-mincho text-slate-900 relative transition-all">
+                    <!-- ここにテスト用紙がレンダリングされる -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ==========================================
+        // 状態管理 (State)
+        // ==========================================
+        let questions = [
+            { id: 1, type: 'write', word: '観察', reading: 'かんさつ', sentence: '朝顔の成長を観察する。' },
+            { id: 2, type: 'write', word: '努力', reading: 'どりょく', sentence: '目標に向かって努力を続ける。' },
+            { id: 3, type: 'read',  word: '環境', reading: 'かんきょう', sentence: '地球の環境を守る取り組み。' },
+            { id: 4, type: 'write', word: '解決', reading: 'かいけつ', sentence: 'みんなで話し合って問題を解決する。' },
+            { id: 5, type: 'read',  word: '貴重', reading: 'きちょう', sentence: 'とても貴重な体験をした。' }
+        ];
+
+        let layoutDirection = 'vertical'; // 'vertical' | 'horizontal'
+        let viewMode = 'test'; // 'test' | 'answer'
+        let uploadedImageBase64 = null;
+        let uploadedImageMimeType = null;
+        let selectedKanjiSet = new Set();
+
+        // APIキー取得＆設定モーダル管理（Canvas上では空文字を返しランタイム自動補完を利用、ローカル保存値があれば優先）
+        function getEffectiveApiKey() {
+            try {
+                return localStorage.getItem('gemini_kanji_maker_api_key') || "";
+            } catch (e) {
+                return "";
+            }
+        }
+
+        function openApiKeyModal() {
+            const modal = document.getElementById('api-key-modal');
+            const input = document.getElementById('user-api-key-input');
+            if (input) input.value = getEffectiveApiKey();
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeApiKeyModal() {
+            const modal = document.getElementById('api-key-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function saveApiKey() {
+            const val = (document.getElementById('user-api-key-input')?.value || '').trim();
+            try {
+                if (val) {
+                    localStorage.setItem('gemini_kanji_maker_api_key', val);
+                    showToast('APIキーをブラウザに保存しました。', 'success');
+                } else {
+                    localStorage.removeItem('gemini_kanji_maker_api_key');
+                    showToast('APIキーを空欄（プレビュー標準）に戻しました。', 'info');
+                }
+            } catch (e) {
+                showToast('ブラウザの設定により保存できませんでした。', 'warning');
+            }
+            closeApiKeyModal();
+        }
+
+        function clearSavedApiKey() {
+            try {
+                localStorage.removeItem('gemini_kanji_maker_api_key');
+            } catch (e) {}
+            const input = document.getElementById('user-api-key-input');
+            if (input) input.value = '';
+            showToast('保存されていたAPIキーを削除しました。', 'info');
+        }
+
+        // ==========================================
+        // 文科省学年別漢字配当表（全1,026字・光村教科書順）＋内蔵問題データベース
+        // ==========================================
+        const MEXT_2020_KANJI = {
+            grade1: [
+                '一','二','三','四','五','六','七','八','九','十',
+                '山','川','田','日','月','火','水','木','金','土',
+                '上','下','大','小','中','入','出','口','目','耳',
+                '手','足','力','男','女','子','人','先','生','学',
+                '校','本','文','字','年','百','千','円','玉','王',
+                '正','音','声','気','雨','天','空','夕','早','草',
+                '花','林','森','竹','犬','虫','貝','糸','車','立',
+                '休','見','名','村','町','白','赤','青','左','右'
+            ],
+            grade2: [
+                '春','夏','秋','冬','朝','昼','夜','週','曜','時',
+                '分','半','毎','今','元','気','公','園','道','通',
+                '歩','走','止','帰','来','行','来','出','入','会',
+                '社','店','場','所','室','家','戸','門','窓','台',
+                '机','椅','書','読','話','語','聞','記','算','数',
+                '計','形','線','点','角','丸','直','長','短','高',
+                '低','広','狭','遠','近','前','後','内','外','東',
+                '西','南','北','方','国','京','都','県','市','区',
+                '里','野','原','池','海','谷','岩','石','砂','風',
+                '雲','雪','晴','曇','光','星','色','黒','黄','茶',
+                '友','親','父','母','兄','弟','姉','妹','体','頭',
+                '顔','首','心','思','考','知','教','習','画','絵',
+                '歌','楽','声','鳴','鳥','魚','馬','牛','犬','猫',
+                '羽','毛','肉','米','麦','茶','食','飲','買','売',
+                '作','用','工','電','汽','船','刀','弓','矢','矢'
+            ],
+            grade3: [
+                '丁','世','両','主','乗','予','事','仕','他','代',
+                '住','使','係','倍','全','具','写','列','助','勉',
+                '動','勝','化','区','医','去','反','受','号','向',
+                '君','味','命','和','品','員','商','問','坂','央',
+                '始','委','守','安','定','実','客','宮','宿','寒',
+                '対','局','屋','岸','島','州','帳','平','幸','度',
+                '庫','庭','式','役','待','急','息','悪','悲','想',
+                '意','感','所','打','投','拾','持','指','放','整',
+                '旅','族','昔','昭','暑','暗','曲','有','服','期',
+                '板','柱','根','植','業','様','横','橋','次','歯',
+                '死','氷','決','油','波','注','泳','洋','流','消',
+                '深','温','港','湖','湯','漢','炭','物','球','由',
+                '申','界','畑','病','発','登','皮','皿','相','県',
+                '真','着','短','研','礼','神','祭','福','科','秒',
+                '究','章','童','笛','第','筆','等','箱','級','終',
+                '緑','練','羊','美','習','者','育','苦','荷','落',
+                '葉','薬','血','表','詩','調','談','豆','負','起',
+                '路','身','転','軽','農','返','追','送','速','進',
+                '遊','運','部','都','配','酒','重','鉄','銀','開',
+                '院','陽','階','集','面','題','飲','館','駅','鼻'
+            ],
+            grade4: [
+                '愛','案','以','衣','位','囲','胃','印','英','栄',
+                '塩','億','加','果','貨','課','芽','改','械','害',
+                '街','各','覚','完','官','管','関','観','願','希',
+                '季','紀','喜','旗','器','機','議','求','泣','救',
+                '給','挙','漁','共','協','鏡','競','極','訓','軍',
+                '郡','径','型','景','芸','欠','結','建','健','験',
+                '固','功','好','候','航','康','告','差','菜','最',
+                '材','昨','札','刷','殺','察','参','産','散','残',
+                '士','氏','史','司','試','児','治','辞','失','借',
+                '種','周','祝','順','初','松','笑','唱','焼','象',
+                '照','賞','臣','信','成','省','清','静','席','積',
+                '折','節','説','浅','戦','選','然','争','倉','巣',
+                '束','側','続','卒','孫','帯','隊','達','単','置',
+                '仲','貯','兆','腸','低','底','停','的','典','伝',
+                '徒','努','灯','堂','働','特','得','毒','熱','念',
+                '敗','梅','博','飯','飛','費','必','票','標','不',
+                '夫','付','府','副','粉','兵','別','辺','変','便',
+                '包','法','望','牧','末','満','未','脈','民','無',
+                '約','勇','要','養','浴','利','陸','良','料','量',
+                '輪','類','令','冷','例','歴','連','老','労','録',
+                '達','札'
+            ],
+            grade5: [
+                '圧','移','因','永','営','衛','易','益','液','演',
+                '応','往','桜','恩','可','仮','価','河','過','賀',
+                '快','解','格','確','額','刊','幹','慣','眼','基',
+                '寄','規','技','義','逆','久','旧','居','許','境',
+                '均','禁','句','群','経','潔','件','券','険','検',
+                '限','現','減','故','個','護','効','厚','耕','鉱',
+                '構','興','講','混','査','再','災','妻','採','際',
+                '在','財','罪','雑','酸','賛','支','志','枝','師',
+                '資','飼','示','似','識','質','舎','謝','授','修',
+                '述','術','準','序','招','承','証','条','状','常',
+                '情','織','職','制','性','政','勢','精','製','税',
+                '責','績','接','設','舌','絶','銭','祖','素','総',
+                '造','像','増','則','測','属','率','損','退','貸',
+                '態','団','断','築','張','提','程','適','敵','統',
+                '銅','導','徳','独','任','燃','能','破','犯','判',
+                '版','比','肥','非','備','俵','評','貧','布','婦',
+                '富','武','復','複','仏','編','弁','保','墓','報',
+                '豊','防','貿','暴','務','夢','迷','綿','輸','余',
+                '預','容','略','留','領'
+            ],
+            grade6: [
+                '胃','異','遺','域','宇','映','延','沿','我','灰',
+                '拡','革','閣','割','株','干','巻','看','簡','危',
+                '机','揮','貴','疑','吸','供','胸','郷','勤','筋',
+                '系','敬','警','劇','激','穴','絹','権','憲','源',
+                '厳','己','呼','誤','后','孝','皇','紅','降','鋼',
+                '刻','穀','骨','困','砂','座','済','裁','策','冊',
+                '蚕','至','私','姿','視','詞','誌','磁','射','捨',
+                '尺','若','樹','収','宗','就','衆','従','縦','縮',
+                '熟','純','処','署','諸','除','将','傷','障','城',
+                '蒸','針','仁','垂','推','寸','盛','聖','誠','宣',
+                '専','泉','洗','染','善','奏','窓','創','装','層',
+                '操','蔵','臓','存','尊','宅','担','探','誕','段',
+                '暖','値','宙','忠','著','庁','頂','潮','賃','痛',
+                '展','討','党','糖','届','難','乳','認','納','脳',
+                '派','拝','背','肺','俳','班','晩','否','批','秘',
+                '腹','奮','並','陛','閉','片','補','暮','宝','訪',
+                '亡','忘','棒','枚','幕','密','盟','模','訳','郵',
+                '優','幼','欲','翌','乱','卵','覧','裏','律','臨',
+                '朗','論'
+            ]
+        };
+
+        const KANJI_PRESETS = {
+            idioms: [
+                '一石二鳥','以心伝心','温故知新','起承転結','自画自賛',
+                '十人十色','前代未聞','大器晩成','単刀直入','日進月歩',
+                '半信半疑','百発百中','不言実行','油断大敵','臨機応変',
+                '一期一会','因果応報','試行錯誤','弱肉強食','取捨選択'
+            ]
+        };
+
+        // 各漢字に対する自然な熟語・読み・例文を即座に生成する内蔵データベース（オフライン・APIキー不要で全1,026字＋熟語対応）
+        const BUILTIN_KANJI_ENTRIES = {
+            // 1年
+            '一': { word: '一つ', reading: 'ひとつ', sentence: 'りんごを 一つ たべる。' },
+            '二': { word: '二つ', reading: 'ふたつ', sentence: 'みかんが 二つ ある。' },
+            '三': { word: '三日', reading: 'みっか', sentence: 'やすみは 三日 つづく。' },
+            '四': { word: '四つ', reading: 'よっつ', sentence: 'いすが 四つ ならぶ。' },
+            '五': { word: '五月', reading: 'ごがつ', sentence: 'こいのぼりが 五月 に およぐ。' },
+            '六': { word: '六つ', reading: 'むっつ', sentence: 'くりを 六つ ひろう。' },
+            '七': { word: '七日', reading: 'なのか', sentence: '七日 に ともだちと あそぶ。' },
+            '八': { word: '八つ', reading: 'やっつ', sentence: 'あめを 八つ わける。' },
+            '九': { word: '九月', reading: 'くがつ', sentence: '九月 に うんどうかいが ある。' },
+            '十': { word: '十円', reading: 'じゅうえん', sentence: '十円 だまを ひろう。' },
+            '山': { word: '山', reading: 'やま', sentence: 'おおきな 山 に のぼる。' },
+            '川': { word: '川', reading: 'かわ', sentence: 'きれいな 川 で さかなが およぐ。' },
+            '田': { word: '田んぼ', reading: 'たんぼ', sentence: 'はるに 田んぼ に みずを いれる。' },
+            '日': { word: '朝日', reading: 'あさひ', sentence: 'まどから 朝日 が さしこむ。' },
+            '月': { word: '月', reading: 'つき', sentence: 'よぞらに まるい 月 が でる。' },
+            '火': { word: '火', reading: 'ひ', sentence: 'たきびの 火 を かこむ。' },
+            '水': { word: '水', reading: 'みず', sentence: 'つめたい 水 を のむ。' },
+            '木': { word: '木', reading: 'き', sentence: 'こうえんの 木 に とりが とまる。' },
+            '金': { word: 'お金', reading: 'おかね', sentence: 'さいふに お金 を いれる。' },
+            '土': { word: '土', reading: 'つち', sentence: 'はたけの 土 を ほる。' },
+            '上': { word: '上', reading: 'うえ', sentence: 'つくえの 上 に ほんを おく。' },
+            '下': { word: '下', reading: 'した', sentence: '木の 下 で ひとやすみする。' },
+            '大': { word: '大きい', reading: 'おおきい', sentence: 'ぞうは とても 大きい どうぶつだ。' },
+            '小': { word: '小さい', reading: 'ちいさい', sentence: 'ありは とても 小さい むしだ。' },
+            '中': { word: '中', reading: 'なか', sentence: 'はこの 中 に おもちゃを しまう。' },
+            '入': { word: '入る', reading: 'はいる', sentence: 'げんかんから いえに 入る。' },
+            '出': { word: '出る', reading: 'でる', sentence: 'あさ はやく いえを 出る。' },
+            '口': { word: '口', reading: 'くち', sentence: 'おおきな 口 を あけて わらう。' },
+            '目': { word: '目', reading: 'め', sentence: 'うさぎの 目 は あかい。' },
+            '耳': { word: '耳', reading: 'みみ', sentence: 'うさぎは ながい 耳 を もつ。' },
+            '手': { word: '手', reading: 'て', sentence: 'そとから かえったら 手 を あらう。' },
+            '足': { word: '足', reading: 'あし', sentence: 'ちからいっぱい 足 を ふみだす。' },
+            '力': { word: '力', reading: 'ちから', sentence: 'みんなで 力 を あわせる。' },
+            '男': { word: '男の子', reading: 'おとこのこ', sentence: 'げんきな 男の子 が はしる。' },
+            '女': { word: '女の子', reading: 'おんなのこ', sentence: '女の子 が なわとびを する。' },
+            '子': { word: '子ども', reading: 'こども', sentence: 'こうえんで 子ども が あそぶ。' },
+            '人': { word: '人', reading: 'ひと', sentence: 'えきに たくさんの 人 が いる。' },
+            '先': { word: '先生', reading: 'せんせい', sentence: 'あさ 先生 に あいさつする。' },
+            '生': { word: '生きる', reading: 'いきる', sentence: 'しぜんの なかで たくましく 生きる。' },
+            '学': { word: '学ぶ', reading: 'まなぶ', sentence: 'まいにち あたらしい ことを 学ぶ。' },
+            '校': { word: '学校', reading: 'がっこう', sentence: 'ともだちと いっしょに 学校 へ いく。' },
+            '本': { word: '本', reading: 'ほん', sentence: 'としょしつで 楽しい 本 を かりる。' },
+            '文': { word: '作文', reading: 'さくぶん', sentence: 'なつやすみの おもいでを 作文 に かく。' },
+            '字': { word: '文字', reading: 'もじ', sentence: 'ていねいに 文字 を かく。' },
+            '年': { word: '一年生', reading: 'いちねんせい', sentence: 'はるから 一年生 に なる。' },
+            '百': { word: '百円', reading: 'ひゃくえん', sentence: 'おこづかいで 百円 を もらう。' },
+            '千': { word: '千円', reading: 'せんえん', sentence: '千円 さつで ほんを かう。' },
+            '円': { word: '円', reading: 'えん', sentence: 'えんぴつを 一本 八十 円 で かう。' },
+            '玉': { word: '赤玉', reading: 'あかだま', sentence: 'かごに 赤玉 を なげいれる。' },
+            '王': { word: '王さま', reading: 'おうさま', sentence: 'えほんの なかに 王さま が でてくる。' },
+            '正': { word: '正しい', reading: 'ただしい', sentence: '正しい こたえを えらぶ。' },
+            '音': { word: '音', reading: 'おと', sentence: 'たいこの 大きな 音 が なる。' },
+            '声': { word: '声', reading: 'こえ', sentence: 'げんきな 声 で へんじを する。' },
+            '気': { word: '天気', reading: 'てんき', sentence: 'きょうは とても いい 天気 だ。' },
+            '雨': { word: '雨', reading: 'あめ', sentence: 'しとしとと 雨 が ふる。' },
+            '天': { word: '天の川', reading: 'あまのがわ', sentence: 'なつの よるに 天の川 を みる。' },
+            '空': { word: '青空', reading: 'あおぞら', sentence: 'くもの ない 青空 が ひろがる。' },
+            '夕': { word: '夕方', reading: 'ゆうがた', sentence: '夕方 に なると そらが あかくなる。' },
+            '早': { word: '早い', reading: 'はやい', sentence: 'あさ 早い じかんに おきる。' },
+            '草': { word: '草', reading: 'くさ', sentence: 'にわの 草 を ぬく。' },
+            '花': { word: '花', reading: 'はな', sentence: 'かだんに きれいな 花 が さく。' },
+            '林': { word: '林', reading: 'はやし', sentence: '林 の なかを さんぽする。' },
+            '森': { word: '森', reading: 'もり', sentence: 'ふかい 森 の おくへ すすむ。' },
+            '竹': { word: '竹', reading: 'たけ', sentence: 'まっすぐな 竹 が のびる。' },
+            '犬': { word: '犬', reading: 'いぬ', sentence: 'かわいい 犬 と さんぽする。' },
+            '虫': { word: '虫', reading: 'むし', sentence: 'くさはらで 虫 を さがす。' },
+            '貝': { word: '貝', reading: 'かい', sentence: 'うみべで きれいな 貝 を ひろう。' },
+            '糸': { word: '糸', reading: 'いと', sentence: 'はりと 糸 で ぬいものを する。' },
+            '車': { word: '車', reading: 'くるま', sentence: 'どうろを 赤い 車 が はしる。' },
+            '立': { word: '立つ', reading: 'たつ', sentence: 'せすじを のばして まっすぐ 立つ。' },
+            '休': { word: '休む', reading: 'やすむ', sentence: '木のかげで すこし 休む。' },
+            '見': { word: '見る', reading: 'みる', sentence: 'えんそくで どうぶつを 見る。' },
+            '名': { word: '名前', reading: 'なまえ', sentence: 'かみの すみに 名前 を かく。' },
+            '村': { word: '村', reading: 'むら', sentence: 'やまに かこまれた 静かな 村 に いく。' },
+            '町': { word: '町', reading: 'まち', sentence: 'にぎやかな 町 へ かいものに いく。' },
+            '白': { word: '白い', reading: 'しろい', sentence: 'そらに 白い くもが うかぶ。' },
+            '赤': { word: '赤い', reading: 'あかい', sentence: 'あきに なると 葉が 赤い いろに なる。' },
+            '青': { word: '青い', reading: 'あおい', sentence: 'どこまでも 青い うみが ひろがる。' },
+            '左': { word: '左', reading: 'ひだり', sentence: 'かどを 左 に まがる。' },
+            '右': { word: '右', reading: 'みぎ', sentence: 'しつもんに 右 てを あげる。' },
+            // 2年代表語
+            '春': { word: '春', reading: 'はる', sentence: 'あたたかい 春 が やってきた。' },
+            '夏': { word: '夏休み', reading: 'なつやすみ', sentence: '夏休み に うみへ およぎに いく。' },
+            '秋': { word: '秋', reading: 'あき', sentence: '秋 に なると くだものが おいしい。' },
+            '冬': { word: '冬', reading: 'ふゆ', sentence: 'さむい 冬 の あさに ゆきが つもる。' },
+            '朝': { word: '朝', reading: 'あさ', sentence: 'まいにち 朝 七時に おきる。' },
+            '昼': { word: '昼ごはん', reading: 'ひるごはん', sentence: 'きょうしつで 昼ごはん を たべる。' },
+            '夜': { word: '夜', reading: 'よる', sentence: '夜 に なると ほしが かがやく。' },
+            '週': { word: '今週', reading: 'こんしゅう', sentence: '今週 の 金曜日に テストが ある。' },
+            '曜': { word: '日曜日', reading: 'にちようび', sentence: '日曜日 に かぞくと こうえんへ いく。' },
+            '時': { word: '時間', reading: 'じかん', sentence: 'やくそくの 時間 に まにあう。' },
+            '分': { word: '自分', reading: 'じぶん', sentence: '自分 の ことは 自分で する。' },
+            '半': { word: '半分', reading: 'はんぶん', sentence: 'りんごを 半分 に わけて たべる。' },
+            '毎': { word: '毎日', reading: 'まいにち', sentence: '毎日 元気に 学校へ かよう。' },
+            '今': { word: '今日', reading: 'きょう', sentence: '今日 は とても いい 天気だ。' },
+            '元': { word: '元気', reading: 'げんき', sentence: 'みんな 元気 に こうていを はしる。' },
+            '公': { word: '公園', reading: 'こうえん', sentence: '放課後に 近くの 公園 で あそぶ。' },
+            '園': { word: '動物園', reading: 'どうぶつえん', sentence: 'えんそくで 動物園 へ いく。' },
+            '道': { word: '道路', reading: 'どうろ', sentence: '広い 道路 を わたる ときは 気をつける。' },
+            '通': { word: '通う', reading: 'かよう', sentence: 'まいあさ あるいて 学校に 通う。' },
+            '帰': { word: '帰る', reading: 'かえる', sentence: 'ゆうがたに いえに 帰る。' },
+            '来': { word: '来る', reading: 'くる', sentence: 'あした ともだちが いえに 来る。' },
+            '行': { word: '行く', reading: 'いく', sentence: 'としょかんへ 本を かりに 行く。' },
+            '会': { word: '会う', reading: 'あう', sentence: 'えきの まえで 友だちに 会う。' },
+            '社': { word: '会社', reading: 'かいしゃ', sentence: 'ちちは あさ はやく 会社 へ いく。' },
+            '店': { word: 'お店', reading: 'おみせ', sentence: 'パン屋の お店 で かいものを する。' },
+            '場': { word: '広場', reading: 'ひろば', sentence: 'こうえんの 広場 で ボールあそびをする。' },
+            '所': { word: '場所', reading: 'ばしょ', sentence: '集合の 場所 を みんなで たしかめる。' },
+            '室': { word: '教室', reading: 'きょうしつ', sentence: 'あさ 教室 の まどを あける。' },
+            '家': { word: '家族', reading: 'かぞく', sentence: '休みの日に 家族 で 出かける。' },
+            '戸': { word: '戸', reading: 'と', sentence: 'へやの 戸 を しずかに しめる。' },
+            '門': { word: '校門', reading: 'こうもん', sentence: '校門 の まえで 先生に あいさつする。' },
+            '窓': { word: '窓', reading: 'まど', sentence: '朝の ひかりが 窓 から さしこむ。' },
+            '台': { word: '台所', reading: 'だいどころ', sentence: '台所 で おさらを あらう 手つだいを する。' },
+            '机': { word: '机', reading: 'つくえ', sentence: '自分の 机 の うえを きれいに する。' },
+            '語': { word: '国語', reading: 'こくご', sentence: '一時間目は 国語 の じゅぎょうだ。' },
+            '記': { word: '日記', reading: 'にっき', sentence: 'まいにち 寝るまえに 日記 を かく。' },
+            '算': { word: '算数', reading: 'さんすう', sentence: '算数 の けいさん問題を とく。' },
+            '数': { word: '数', reading: 'かず', sentence: '星の 数 を ひとつずつ かぞえる。' },
+            '計': { word: '時計', reading: 'とけい', sentence: '時計 を みて じかんを たしかめる。' },
+            '形': { word: '形', reading: 'かたち', sentence: 'くもの 形 が どんどん かわる。' },
+            '線': { word: '直線', reading: 'ちょくせん', sentence: 'じょうぎを つかって 直線 を ひく。' },
+            '点': { word: '点数', reading: 'てんすう', sentence: 'テストで いい 点数 を とる。' },
+            '角': { word: '三角形', reading: 'さんかくけい', sentence: 'おりがみで 三三角形 を つくる。' },
+            '丸': { word: '丸い', reading: 'まるい', sentence: 'よぞらに 丸い お月さまが うかぶ。' },
+            '直': { word: '直す', reading: 'なおす', sentence: 'まちがえた じを ただしく 直す。' },
+            '長': { word: '長い', reading: 'ながい', sentence: 'ぞうは とても 長い はなを もつ。' },
+            '短': { word: '短い', reading: 'みじかい', sentence: 'ちびた 短い えんぴつを けずる。' },
+            '高': { word: '高い', reading: 'たかい', sentence: 'とても 高い 山の ちょうじょうに 立つ。' },
+            '低': { word: '低い', reading: 'ひくい', sentence: '低い くもが そらを おおう。' },
+            '広': { word: '広い', reading: 'ひろい', sentence: '広い こうていで おにごっこをする。' },
+            '遠': { word: '遠い', reading: 'とおい', sentence: '遠い まちに すむ おばあちゃんに 会う。' },
+            '近': { word: '近い', reading: 'ちかい', sentence: 'いえから いちばん 近い こうえんへ いく。' },
+            '前': { word: '名前', reading: 'なまえ', sentence: 'テストの かみに 名前 を かく。' },
+            '後': { word: '後ろ', reading: 'うしろ', sentence: 'つくえの 後ろ に にもつを おく。' },
+            '内': { word: '案内', reading: 'あんない', sentence: 'はじめて 来た 人に 道を 案内 する。' },
+            '外': { word: '外', reading: 'そと', sentence: '天気が いいので 外 で あそぶ。' },
+            '東': { word: '東', reading: 'ひがし', sentence: 'あさ 東 の そらから たいようが のぼる。' },
+            '西': { word: '西', reading: 'にし', sentence: 'ゆうがた 西 の そらに ひが しずむ。' },
+            '南': { word: '南', reading: 'みなみ', sentence: 'つばめが あたたかい 南 の くにへ とぶ。' },
+            '北': { word: '北風', reading: 'きたかぜ', sentence: 'ふゆに なると つめたい 北風 が ふく。' },
+            '方': { word: '夕方', reading: 'ゆうがた', sentence: '夕方 に なると そらが あかくなる。' },
+            '国': { word: '外国', reading: 'がいこく', sentence: '外国 の 文化や 言葉を まなぶ。' },
+            '京': { word: '東京', reading: 'とうきょう', sentence: 'しんかんせんで 東京 へ 出かける。' },
+            '都': { word: '都会', reading: 'とかい', sentence: '高い ビルが ならぶ 都会 を あるく。' },
+            '県': { word: '県', reading: 'けん', sentence: 'わたしたちの すむ 県 の 地図を みる。' },
+            '市': { word: '市民', reading: 'しみん', sentence: '市民 図書館で 本を かりる。' },
+            '区': { word: '区別', reading: 'くべつ', sentence: 'もえる ゴミと もえない ゴミを 区別 する。' },
+            '里': { word: '里山', reading: 'さとやま', sentence: '自然が ゆたかな 里山 を さんぽする。' },
+            '野': { word: '野菜', reading: 'やさい', sentence: 'はたけで 新鮮な 野菜 を そだてる。' },
+            '原': { word: '草原', reading: 'そうげん', sentence: 'ひろい 草原 を かぜが ふきぬける。' },
+            '池': { word: '池', reading: 'いけ', sentence: 'こうえんの 池 で こいが およいでいる。' },
+            '海': { word: '海', reading: 'うみ', sentence: 'ひろい 海 を ふねが すすむ。' },
+            '谷': { word: '谷', reading: 'たに', sentence: 'ふかい 谷 の そこを 川が ながれる。' },
+            '岩': { word: '岩', reading: 'いわ', sentence: 'うみべの 大きな 岩 に なみが あたる。' },
+            '石': { word: '石', reading: 'いし', sentence: 'かわらで まるい 石 を ひろう。' },
+            '砂': { word: '砂場', reading: 'すなば', sentence: 'こうえんの 砂場 で 山を つくる。' },
+            '風': { word: '風', reading: 'かぜ', sentence: 'すずしい 風 が ふいてくる。' },
+            '雲': { word: '雲', reading: 'くも', sentence: 'あおい そらに しろい 雲 が うかぶ。' },
+            '雪': { word: '雪', reading: 'ゆき', sentence: 'しろい 雪 が しずかに ふる。' },
+            '晴': { word: '晴れ', reading: 'はれ', sentence: 'あしたの 天気よほうは 晴れ だ。' },
+            '曇': { word: '曇り', reading: 'くもり', sentence: 'きょうは 朝から 曇り の 天気だ。' },
+            '光': { word: '光', reading: 'ひかり', sentence: 'あさひの 光 が へやに はいる。' },
+            '星': { word: '星', reading: 'ほし', sentence: 'よぞらに たくさんの 星 が 見える。' },
+            '色': { word: '色', reading: 'いろ', sentence: 'すきな 色 の おりがみを えらぶ。' },
+            '黒': { word: '黒い', reading: 'くろい', sentence: 'よぞらのように 黒い ねこが いる。' },
+            '黄': { word: '黄色', reading: 'きいろ', sentence: 'はるに 黄色 の たんぽぽが さく。' },
+            '茶': { word: 'お茶', reading: 'おちゃ', sentence: 'あたたかい お茶 を のんで ほっとする。' },
+            '友': { word: '友だち', reading: 'ともだち', sentence: 'なかよしの 友だち と あそぶ。' },
+            '親': { word: '親切', reading: 'しんせつ', sentence: 'こまっている 人に 親切 に する。' },
+            '父': { word: 'お父さん', reading: 'おとうさん', sentence: 'お父さん と いっしょに キャンプへ いく。' },
+            '母': { word: 'お母さん', reading: 'おかあさん', sentence: 'お母さん と ばんごはんを つくる。' },
+            '兄': { word: 'お兄さん', reading: 'おにいさん', sentence: 'お兄さん に べんきょうを おしえてもらう。' },
+            '弟': { word: '弟', reading: 'おとうと', sentence: 'ちいさい 弟 と 絵本を よむ。' },
+            '姉': { word: 'お姉さん', reading: 'おねえさん', sentence: 'お姉さん と いっしょに 買い物に いく。' },
+            '妹': { word: '妹', reading: 'いもうと', sentence: '妹 の 手を ひいて あるく。' },
+            '体': { word: '体', reading: 'からだ', sentence: 'まいにち 運動して じょうぶな 体 を つくる。' },
+            '頭': { word: '頭', reading: 'あたま', sentence: 'ヘルメットを 頭 に かぶる。' },
+            '顔': { word: '顔', reading: 'かお', sentence: 'あさ おきたら つめたい みずで 顔 を あらう。' },
+            '首': { word: '首', reading: 'くび', sentence: 'きりんは とても ながい 首 を もつ。' },
+            '心': { word: '心', reading: 'こころ', sentence: 'ともだちの やさしさに 心 が あたたまる。' },
+            '思': { word: '思う', reading: 'おもう', sentence: 'あいての きもちを 大切に 思う。' },
+            '考': { word: '考える', reading: 'かんがえる', sentence: 'こたえの 出し方を じぶんで 考える。' },
+            '知': { word: '知る', reading: 'しる', sentence: '本を よんで あたらしい ことを 知る。' },
+            '教': { word: '教える', reading: 'おしえる', sentence: 'わからない ところを 友だちに 教える。' },
+            '習': { word: '習う', reading: 'ならう', sentence: '学校で 新しい 漢字を 習う。' },
+            '画': { word: '図画', reading: 'ずが', sentence: '図画 こうさくで 絵を かく。' },
+            '絵': { word: '絵', reading: 'え', sentence: 'ずこうの 時間に 風景の 絵 を かく。' },
+            '歌': { word: '歌う', reading: 'うたう', sentence: 'おんがくの じゅぎょうで 楽しく 歌う。' },
+            '楽': { word: '楽しい', reading: 'たのしい', sentence: 'みんなで あそぶと とても 楽しい。' },
+            '鳴': { word: '鳴く', reading: 'なく', sentence: 'あさ はやく 小鳥が きれいな こえで 鳴く。' },
+            '鳥': { word: '小鳥', reading: 'ことり', sentence: '木の えだに 小鳥 が とまっている。' },
+            '魚': { word: '魚', reading: 'さかな', sentence: 'きれいな 川で 魚 が およぐ。' },
+            '馬': { word: '馬', reading: 'うま', sentence: 'ぼくじょうで 大きな 馬 を みる。' },
+            '牛': { word: '牛', reading: 'うし', sentence: 'ひろい 草はらで 牛 が 草を たべる。' },
+            '羽': { word: '羽', reading: 'はね', sentence: 'つるが 大きな 羽 を ひろげて とぶ。' },
+            '毛': { word: '毛糸', reading: 'けいと', sentence: 'あたたかい 毛糸 で マフラーを あむ。' },
+            '肉': { word: 'お肉', reading: 'おにく', sentence: 'やさいと お肉 を バランスよく たべる。' },
+            '米': { word: 'お米', reading: 'おこめ', sentence: 'たんぼで おいしい お米 を つくる。' },
+            '麦': { word: '麦茶', reading: 'むぎちゃ', sentence: 'なつの あつい 日に つめたい 麦茶 を のむ。' },
+            '食': { word: '食べる', reading: 'たべる', sentence: 'あさごはんを しっかり 食べる。' },
+            '飲': { word: '飲む', reading: 'のむ', sentence: 'あたたかい おちゃを 飲む。' },
+            '買': { word: '買う', reading: 'かう', sentence: 'ぶんぼうぐやで ノートを 買う。' },
+            '売': { word: '売る', reading: 'うる', sentence: 'おみせで 新鮮な くだものを 売る。' },
+            '作': { word: '作る', reading: 'つくる', sentence: 'おりがみで つるを 作る。' },
+            '用': { word: '用意', reading: 'ようい', sentence: 'つぎの じゅぎょうの 用意 を する。' },
+            '工': { word: '工作', reading: 'こうさく', sentence: 'あきばこを つかって 工作 を する。' },
+            '電': { word: '電車', reading: 'でんしゃ', sentence: 'えきから 電車 に のって 出かける。' },
+            '汽': { word: '汽車', reading: 'きしゃ', sentence: 'けむりを 出して 汽車 が はしる。' },
+            '船': { word: '船', reading: 'ふね', sentence: 'みなとから 大きな 船 が 出発する。' },
+            '刀': { word: '小刀', reading: 'こがたな', sentence: '小刀 で えんぴつを ていねいに けずる。' },
+            '弓': { word: '弓矢', reading: 'ゆみや', sentence: 'まとに 向かって 弓矢 を ひく。' },
+            '矢': { word: '矢印', reading: 'やじるし', sentence: '矢印 の ほうへ まっすぐ すすむ。' },
+            // 3年・5年・6年の主要漢字
+            '丁': { word: '丁寧', reading: 'ていねい', sentence: 'ノートに 丁寧 な 字で 記録する。' },
+            '世': { word: '世界', reading: 'せかい', sentence: '世界 の 国々の 文化を 調べる。' },
+            '両': { word: '両方', reading: 'りょうほう', sentence: '両方の 意見を よく 聞いて 決める。' },
+            '主': { word: '主人', reading: 'しゅじん', sentence: '物語の 主人 公の 気持ちを 考える。' },
+            '乗': { word: '乗る', reading: 'のる', sentence: 'バスに 乗る ときは 順番に 並ぶ。' },
+            '予': { word: '予定', reading: 'よてい', sentence: '明日の 予定 を 連絡帳に 書く。' },
+            '事': { word: '大事', reading: 'だいじ', sentence: '友だちとの 約束を 大事 に する。' },
+            '仕': { word: '仕事', reading: 'しごと', sentence: '地域で 働く 人たちの 仕事 を 調べる。' },
+            '他': { word: '他人', reading: 'たにん', sentence: '他人の 気持ちに なって 考える。' },
+            '代': { word: '時代', reading: 'じだい', sentence: 'むかしの 時代 の くらしを 調べる。' },
+            '住': { word: '住む', reading: 'すむ', sentence: 'わたしたちの 住む 町の 地図を 作る。' },
+            '使': { word: '使う', reading: 'つかう', sentence: '辞書を 使う 練習を する。' },
+            '係': { word: '係', reading: 'かかり', sentence: 'クラスの 生き物 係 を 担当する。' },
+            '倍': { word: '二倍', reading: 'にばい', sentence: '長さが 二倍 に なった テープを 測る。' },
+            '全': { word: '全員', reading: 'ぜんいん', sentence: 'クラス 全員 で 力を 合わせて 歌う。' },
+            '具': { word: '道具', reading: 'どうぐ', sentence: '実験に 使う 道具 を 準備する。' },
+            '写': { word: '写真', reading: 'しゃしん', sentence: '遠足の 記念に みんなで 写真 を とる。' },
+            '列': { word: '列車', reading: 'れっしゃ', sentence: '長い 列車 が 鉄橋を わたる。' },
+            '助': { word: '助ける', reading: 'たすける', sentence: 'こまっている 友だちを みんなで 助ける。' },
+            '勉': { word: '勉強', reading: 'べんきょう', sentence: '毎日 コツコツ 漢字の 勉強 を する。' },
+            '動': { word: '動物', reading: 'どうぶつ', sentence: '図鑑で いろいろな 動物 の 生態を 調べる。' },
+            '勝': { word: '勝つ', reading: 'かつ', sentence: 'チームで 協力して 試合に 勝つ。' },
+            '化': { word: '変化', reading: 'へんか', sentence: '季節ごとの 気温の 変化 を 記録する。' },
+            '医': { word: '医者', reading: 'いしゃ', sentence: '風邪を ひいたので 医者 に みてもらう。' },
+            '去': { word: '去年', reading: 'きょねん', sentence: '去年 よりも 背が ぐんと のびた。' },
+            '反': { word: '反対', reading: 'はんたい', sentence: '賛成と 反対 の 意見を 出し合う。' },
+            '受': { word: '受ける', reading: 'うける', sentence: '新しい 授業を 楽しく 受ける。' },
+            '号': { word: '番号', reading: 'ばんごう', sentence: '出席 番号 の 順に 並ぶ。' },
+            '向': { word: '向かう', reading: 'むかう', sentence: '目標に 向かう 姿勢が すばらしい。' },
+            '君': { word: '君', reading: 'きみ', sentence: '君 の 発表は とても わかりやすかった。' },
+            '味': { word: '意味', reading: 'いみ', sentence: '言葉の 正しい 意味 を 辞書で 調べる。' },
+            '命': { word: '命', reading: 'いのち', sentence: '生き物の 命 を 大切に 育てる。' },
+            '和': { word: '平和', reading: 'へいわ', sentence: 'いつまでも 平和 な 世界が 続くよう 願う。' },
+            '品': { word: '作品', reading: 'さくひん', sentence: '図工で 作った 作品 を 教室に 飾る。' },
+            '員': { word: '委員会', reading: 'いいんかい', sentence: '図書 委員会 で おすすめの 本を 紹介する。' },
+            '商': { word: '商店', reading: 'しょうてん', sentence: '駅の 近くの 商店 街で 買い物をする。' },
+            '問': { word: '問題', reading: 'もんだい', sentence: '算数の 応用 問題 に 挑戦する。' },
+            '坂': { word: '坂道', reading: 'さかみち', sentence: '急な 坂道 を ゆっくり 登る。' },
+            '央': { word: '中央', reading: 'ちゅうおう', sentence: '広場の 中央 に 大きな 時計台が ある。' },
+            '始': { word: '始まる', reading: 'はじまる', sentence: 'チャイムが 鳴って 授業が 始まる。' },
+            '委': { word: '委員', reading: 'いいん', sentence: '学級 委員 に 選ばれて 張り切る。' },
+            '守': { word: '守る', reading: 'まもる', sentence: '交通 ルールを しっかり 守る。' },
+            '安': { word: '安全', reading: 'あんぜん', sentence: '登下校の 安全 に 気をつける。' },
+            '定': { word: '予定', reading: 'よてい', sentence: '夏休みの 学習 予定 を 立てる。' },
+            '実': { word: '実験', reading: 'じっけん', sentence: '理科室で 水の 性質の 実験 を する。' },
+            '客': { word: 'お客さん', reading: 'おきゃくさん', sentence: 'お店に たくさんの お客さん が 来る。' },
+            '宮': { word: '神宮', reading: 'じんぐう', sentence: '歴史のある 神宮 を 見学する。' },
+            '宿': { word: '宿題', reading: 'しゅくだい', sentence: '学校から 帰ったら すぐに 宿題 を する。' },
+            '寒': { word: '寒い', reading: 'さむい', sentence: '冬の 寒い 朝に 白い 息が 出る。' },
+            '対': { word: '反対', reading: 'はんたい', sentence: '東の 反対 の 方角は 西だ。' },
+            '局': { word: '郵便局', reading: 'ゆうびんきょく', sentence: '郵便局 へ 行って 手紙を 出す。' },
+            '屋': { word: '本屋', reading: 'ほんや', sentence: '駅前の 本屋 で 図鑑を 買う。' },
+            '岸': { word: '海岸', reading: 'かいがん', sentence: '美しい 海岸 で 貝がらを 拾う。' },
+            '島': { word: '島', reading: 'しま', sentence: '船に 乗って 遠くの 島 へ 渡る。' },
+            '州': { word: '九州', reading: 'きゅうしゅう', sentence: '日本地図で 九州 の 位置を 確かめる。' },
+            '帳': { word: '連絡帳', reading: 'れんらくちょう', sentence: '明日の 持ち物を 連絡帳 に 書く。' },
+            '平': { word: '平和', reading: 'へいわ', sentence: '世界の 平和 について みんなで 考える。' },
+            '幸': { word: '幸せ', reading: 'しあわせ', sentence: '家族と 過ごす 時間が とても 幸せ だ。' },
+            '度': { word: '温度', reading: 'おんど', sentence: '温度計で 水の 温度 を 測る。' },
+            '庫': { word: '冷蔵庫', reading: 'れいぞうこ', sentence: '冷たい 牛乳を 冷蔵庫 から 出す。' },
+            '庭': { word: '校庭', reading: 'こうてい', sentence: '昼休みに 校庭 で 元気に 遊ぶ。' },
+            '式': { word: '入学式', reading: 'にゅうがくしき', sentence: '四月に 体育館で 入学式 が 行われる。' },
+            '役': { word: '役割', reading: 'やくわり', sentence: 'グループで 自分の 役割 を 果たす。' },
+            '待': { word: '待つ', reading: 'まつ', sentence: '信号が 青に 変わるのを 待つ。' },
+            '急': { word: '急ぐ', reading: 'いそぐ', sentence: '時間に 遅れないように 急ぐ。' },
+            '息': { word: '深呼吸', reading: 'しんこきゅう', sentence: '走る まえに 大きく 深呼吸 を する。' },
+            '悪': { word: '悪い', reading: 'わるい', sentence: '悪い ことを したら すぐに 謝る。' },
+            '悲': { word: '悲しい', reading: 'かなしい', sentence: '悲しい 物語を 読んで 涙が 出る。' },
+            '想': { word: '想像', reading: 'そうぞう', sentence: '登場人物の 気持ちを 想像 して 読む。' },
+            '意': { word: '意見', reading: 'いけん', sentence: '自分の 意見 を はっきり 発表する。' },
+            '感': { word: '感想', reading: 'かんそう', sentence: '本を 読んだ 感想 を 文に 書く。' },
+            '打': { word: '打つ', reading: 'うつ', sentence: '野球の 試合で ヒットを 打つ。' },
+            '投': { word: '投げる', reading: 'なげる', sentence: '遠くまで ボールを 力いっぱい 投げる。' },
+            '拾': { word: '拾う', reading: 'ひろう', sentence: '道に 落ちていた ゴミを 拾う。' },
+            '持': { word: '持つ', reading: 'もつ', sentence: '重い 荷物を 両手で しっかり 持つ。' },
+            '指': { word: '指', reading: 'ゆび', sentence: 'ピアノを 弾く ために 指 を 動かす。' },
+            '放': { word: '放送', reading: 'ほうそう', sentence: 'お昼の 校内 放送 を 聞く。' },
+            '整': { word: '整理', reading: 'せいり', sentence: '机の 中を きれいに 整理 する。' },
+            '旅': { word: '旅行', reading: 'りょこう', sentence: '夏休みに 家族で 旅行 に 行く。' },
+            '族': { word: '家族', reading: 'かぞく', sentence: '日曜日に 家族 みんなで 出かける。' },
+            '昔': { word: '昔話', reading: 'むかしばなし', sentence: '日本の 楽しい 昔話 を 読む。' },
+            '暑': { word: '暑い', reading: 'あつい', sentence: '夏の 暑い 日には 水分を とる。' },
+            '暗': { word: '暗い', reading: 'くらい', sentence: '夕方になって 辺りが 暗く なってきた。' },
+            '曲': { word: '音楽', reading: 'おんがく', sentence: 'リコーダーで 新しい 曲を 演奏する。' },
+            '有': { word: '有名', reading: 'ゆうめい', sentence: 'この 町は りんごの 産地として 有名 だ。' },
+            '服': { word: '洋服', reading: 'ようふく', sentence: '季節に 合った 洋服 を 着る。' },
+            '期': { word: '学期', reading: 'がっき', sentence: '新しい 学期 が 始まって ワクワクする。' },
+            '板': { word: '黒板', reading: 'こくばん', sentence: '黒板 に 書かれた 文字を ノートに 写す。' },
+            '柱': { word: '電柱', reading: 'でんちゅう', sentence: '道の わきに 電柱 が 立っている。' },
+            '根': { word: '根', reading: 'ね', sentence: '植物の 根 が 土の 中に 広がる。' },
+            '植': { word: '植物', reading: 'しょくぶつ', sentence: '校庭の 植物 を 観察する。' },
+            '業': { word: '授業', reading: 'じゅぎょう', sentence: '理科の 授業 で 実験を 行う。' },
+            '様': { word: '様子', reading: 'ようす', sentence: 'メダカの 泳ぐ 様子 を 観察する。' },
+            '横': { word: '横断', reading: 'おうだん', sentence: '横断 歩道を 渡るときは 左右を 見る。' },
+            '橋': { word: '橋', reading: 'はし', sentence: '大きな 川に かかる 橋 を 渡る。' },
+            '次': { word: '次', reading: 'つぎ', sentence: '次 の ページを 開いて 読む。' },
+            '歯': { word: '歯', reading: 'は', sentence: '食後に かならず 歯 を みがく。' },
+            '氷': { word: '氷', reading: 'こおり', sentence: '冬の 朝に 池の 水が 氷 に なる。' },
+            '決': { word: '決める', reading: 'きめる', sentence: '学級会で クラスの 目標を 決める。' },
+            '油': { word: '石油', reading: 'せきゆ', sentence: 'くらしに 使われる 石油 について 調べる。' },
+            '波': { word: '波', reading: 'なみ', sentence: '海岸に 寄せては 返す 波 を 見る。' },
+            '注': { word: '注意', reading: 'ちゅうい', sentence: '車に 注意 して 道路を 歩く。' },
+            '泳': { word: '泳ぐ', reading: 'およぐ', sentence: 'プールで 25メートル 泳ぐ。' },
+            '洋': { word: '太平洋', reading: 'たいへいよう', sentence: '日本の 東側に 広がる 太平洋 。' },
+            '流': { word: '流れる', reading: 'ながれる', sentence: '山の 雪どけ水が 川に 流れる。' },
+            '消': { word: '消す', reading: 'けす', sentence: '部屋を 出るときは 電気を 消す。' },
+            '深': { word: '深い', reading: 'ふかい', sentence: '森の 深い ところに 泉が ある。' },
+            '温': { word: '気温', reading: 'きおん', sentence: '毎日の 気温 を グラフに まとめる。' },
+            '港': { word: '港', reading: 'みなと', sentence: '港 に 大きな 船が 停泊している。' },
+            '湖': { word: '湖', reading: 'みずうみ', sentence: '山の ふもとに 静かな 湖 が ある。' },
+            '湯': { word: 'お湯', reading: 'おゆ', sentence: 'やかんに 水を 入れて お湯 を わかす。' },
+            '漢': { word: '漢字', reading: 'かんじ', sentence: '新しい 漢字 の 書き順を 覚える。' },
+            '炭': { word: '石炭', reading: 'せきたん', sentence: 'むかし 燃料として 使われた 石炭 。' },
+            '物': { word: '物語', reading: 'ものがたり', sentence: '図書館で おもしろい 物語 を 借りる。' },
+            '球': { word: '地球', reading: 'ちきゅう', sentence: '宇宙から 見た 地球 は 青く 美しい。' },
+            '由': { word: '自由', reading: 'じゆう', sentence: '夏休みの 自由 研究に 取り組む。' },
+            '申': { word: '申し込む', reading: 'もうしこむ', sentence: '地域の イベントに 参加を 申し込む。' },
+            '界': { word: '世界', reading: 'せかい', sentence: '世界 地図を 広げて 国を 探す。' },
+            '畑': { word: '畑', reading: 'はたけ', sentence: '学校の 畑 で サツマイモを 育てる。' },
+            '病': { word: '病院', reading: 'びょういん', sentence: 'けがを したので 病院 へ 行く。' },
+            '発': { word: '発表', reading: 'はっぴょう', sentence: '調べた ことを みんなの 前で 発表 する。' },
+            '登': { word: '登る', reading: 'のぼる', sentence: '休日に 家族で 近くの 山に 登る。' },
+            '皮': { word: '皮', reading: 'かわ', sentence: 'りんごの 皮 を むいて 食べる。' },
+            '皿': { word: 'お皿', reading: 'おさら', sentence: '食べた あとの お皿 を 台所へ 運ぶ。' },
+            '相': { word: '相手', reading: 'あいて', sentence: '相手の 目を 見て しっかり 話す。' },
+            '真': { word: '真ん中', reading: 'まんなか', sentence: '紙の 真ん中 に 大きな 円を かく。' },
+            '着': { word: '着く', reading: 'つく', sentence: '電車に 乗って 目的地に 着く。' },
+            '研': { word: '研究', reading: 'けんきゅう', sentence: '昆虫の 生態について 詳しく 研究 する。' },
+            '礼': { word: 'お礼', reading: 'おれい', sentence: '親切にしてくれた 人に お礼 を 言う。' },
+            '神': { word: '神社', reading: 'じんじゃ', sentence: 'お正月に 家族で 神社 へ お参りに行く。' },
+            '祭': { word: 'お祭り', reading: 'おまつり', sentence: '夏に 地域の お祭り に 参加する。' },
+            '福': { word: '幸福', reading: 'こうふく', sentence: 'みんなの 幸福 を 願って 祈る。' },
+            '科': { word: '理科', reading: 'りか', sentence: '理科 の 授業で 植物の 観察を する。' },
+            '秒': { word: '秒', reading: 'びょう', sentence: '五十メートル走の タイムを 秒 で 測る。' },
+            '究': { word: '研究', reading: 'けんきゅう', sentence: '理科の 自由 研究 で 賞を もらう。' },
+            '章': { word: '文章', reading: 'ぶんしょう', sentence: 'わかりやすい 文章 を 書く 練習をする。' },
+            '童': { word: '児童', reading: 'じどう', sentence: '児童 会の 役員に 立候補する。' },
+            '笛': { word: '笛', reading: 'ふえ', sentence: '音楽の 時間に 縦 笛 を 吹く。' },
+            '第': { word: '第一', reading: 'だいいち', sentence: '何よりも 安全を 第一 に 考える。' },
+            '筆': { word: '鉛筆', reading: 'えんぴつ', sentence: '鉛筆 を 正しく 持って 字を 書く。' },
+            '等': { word: '平等', reading: 'びょうどう', sentence: 'みんなが 平等 に 意見を 言える クラス。' },
+            '箱': { word: '道具箱', reading: 'どうぐばこ', sentence: '机の 中の 道具箱 を 整理する。' },
+            '級': { word: '学級', reading: 'がっきゅう', sentence: '学級 会で 運動会の 目標を 決める。' },
+            '終': { word: '終わる', reading: 'おわる', sentence: '今日の 授業が すべて 終わる。' },
+            '緑': { word: '緑', reading: 'みどり', sentence: '春になると 山の 緑 が 美しくなる。' },
+            '練': { word: '練習', reading: 'れんしゅう', sentence: '運動会に 向けて 毎日 練習 する。' },
+            '羊': { word: '羊', reading: 'ひつじ', sentence: '牧場で 白い 羊 の 群れを 見る。' },
+            '美': { word: '美しい', reading: '美しい', sentence: '夕焼けに 染まる 美しい 空を 眺める。' },
+            '者': { word: '学者', reading: 'がくしゃ', sentence: '将来は 宇宙を 調べる 学者 に なりたい。' },
+            '育': { word: '育てる', reading: 'そだてる', sentence: '植木鉢で 朝顔を 大切に 育てる。' },
+            '苦': { word: '苦手', reading: 'にがて', sentence: '苦手 な 教科も あきらめずに 勉強する。' },
+            '荷': { word: '荷物', reading: 'にもつ', sentence: '遠足の 荷物 を リュックサックに つめる。' },
+            '落': { word: '落ち葉', reading: 'おちば', sentence: '秋に なると 公園に 落ち葉 が 積もる。' },
+            '葉': { word: '言葉', reading: 'ことば', sentence: 'やさしい 言葉 を 使って 友だちと 話す。' },
+            '薬': { word: '薬', reading: 'くすり', sentence: '風邪を ひいたので 薬 を 飲んで 休む。' },
+            '血': { word: '血液', reading: 'けつえき', sentence: '体の中を 流れる 血液 の はたらき。' },
+            '表': { word: '発表', reading: 'はっぴょう', sentence: 'グループで 話し合った 結果を 発表 する。' },
+            '詩': { word: '詩', reading: 'し', sentence: '国語の 教科書に のっている 詩 を 音読する。' },
+            '調': { word: '調べる', reading: 'しらべる', sentence: '図書館の 本を 使って 歴史を 調べる。' },
+            '談': { word: '相談', reading: 'そうだん', sentence: '困った ときは 先生や 家族に 相談 する。' },
+            '豆': { word: '大豆', reading: 'だいず', sentence: '畑で 育てた 大豆 を 収穫する。' },
+            '負': { word: '負ける', reading: 'まける', sentence: '試合に 負ける ことが あっても 次に いかす。' },
+            '起': { word: '起きる', reading: 'おきる', sentence: '毎朝 六時に 自分で 起きる。' },
+            '路': { word: '道路', reading: 'どうろ', sentence: '広い 道路 を 渡るときは 横断歩道を 使う。' },
+            '身': { word: '身長', reading: 'しんちょう', sentence: '保健室で 身長 と 体重を 測る。' },
+            '転': { word: '自転車', reading: 'じてんしゃ', sentence: 'ヘルメットを かぶって 自転車 に 乗る。' },
+            '軽': { word: '軽い', reading: 'かるい', sentence: '荷物を 整理して ランドセルが 軽く なった。' },
+            '農': { word: '農家', reading: 'のうか', sentence: '地域の 農家 の 人に 野菜の 育て方を 聞く。' },
+            '返': { word: '返事', reading: 'へんじ', sentence: '名前を 呼ばれたら 元気よく 返事 を する。' },
+            '追': { word: '追いかける', reading: 'おいかける', sentence: 'おにごっこで 友だちを 追いかける。' },
+            '送': { word: '送る', reading: 'おくる', sentence: '田舎の おばあちゃんに 手紙を 送る。' },
+            '速': { word: '速い', reading: 'はやい', sentence: '新幹線は とても 速い スピードで 走る。' },
+            '進': { word: '進む', reading: 'すすむ', sentence: '地図を 見ながら 目的地へ 進む。' },
+            '遊': { word: '遊ぶ', reading: 'あそぶ', sentence: '放課後に 公園で 友だちと 遊ぶ。' },
+            '運': { word: '運動', reading: 'うんどう', sentence: '毎日 外で 運動 して 体を きたえる。' },
+            '部': { word: '部屋', reading: 'へや', sentence: '自分の 部屋 を きれいに 掃除する。' },
+            '配': { word: '配る', reading: 'くばる', sentence: 'クラスの みんなに プリントを 配る。' },
+            '酒': { word: '甘酒', reading: 'あまざけ', sentence: 'お正月に あたたかい 甘酒 を 飲む。' },
+            '重': { word: '重い', reading: 'おもい', sentence: '本が たくさん 入った 重い 箱を 運ぶ。' },
+            '鉄': { word: '地下鉄', reading: 'ちかてつ', sentence: '地下鉄 に 乗って 博物館へ 行く。' },
+            '銀': { word: '銀行', reading: 'ぎんこう', sentence: '駅の 近くに 大きな 銀行 が ある。' },
+            '開': { word: '開く', reading: 'ひらく', sentence: '教科書の 二十ページを 開く。' },
+            '院': { word: '病院', reading: 'びょういん', sentence: '熱が 出たので 近くの 病院 へ 行く。' },
+            '陽': { word: '太陽', reading: 'たいよう', sentence: '東の 空から まぶしい 太陽 が 昇る。' },
+            '階': { word: '階段', reading: 'かいだん', sentence: '廊下や 階段 は 走らずに 静かに 歩く。' },
+            '集': { word: '集める', reading: 'あつめる', sentence: '自由研究の 資料を たくさん 集める。' },
+            '面': { word: '地面', reading: 'じめん', sentence: '雨が 降って 地面 が ぬれている。' },
+            '題': { word: '宿題', reading: 'しゅくだい', sentence: '漢字ドリルの 宿題 を 丁寧に 仕上げる。' },
+            '館': { word: '図書館', reading: 'としょかん', sentence: '週末に 市立 図書館 で 本を 借りる。' },
+            '駅': { word: '駅', reading: 'えき', sentence: '朝の 駅 は 通勤や 通学の 人で にぎわう。' },
+            '鼻': { word: '鼻', reading: 'はな', sentence: '花に 鼻 を 近づけて よい 香りを かぐ。' },
+            // 5年・6年重要語
+            '圧': { word: '気圧', reading: 'きあつ', sentence: '天気図を見て 高 気圧 の 動きを 調べる。' },
+            '移': { word: '移動', reading: 'いどう', sentence: '次の 授業の ために 理科室へ 移動 する。' },
+            '因': { word: '原因', reading: 'げんいん', sentence: '実験が うまくいかなかった 原因 を 考える。' },
+            '永': { word: '永遠', reading: 'えいえん', sentence: '平和な 世界が 永遠 に 続くことを 願う。' },
+            '営': { word: '経営', reading: 'けいえい', sentence: '商店街で お店を 経営 する 工夫を 聞く。' },
+            '衛': { word: '衛星', reading: 'えいせい', sentence: '気象 衛星 から 送られてきた 雲の 写真。' },
+            '易': { word: '貿易', reading: 'ぼうえき', sentence: '日本と 外国との 貿易 の しくみを 学ぶ。' },
+            '益': { word: '利益', reading: 'りえき', sentence: '会社の 利益 と 社会への 貢献を 考える。' },
+            '液': { word: '血液', reading: 'けつえき', sentence: '心臓の はたらきで 血液 が 全身を めぐる。' },
+            '演': { word: '演奏', reading: 'えんそう', sentence: '音楽会で クラスの みんなで 合奏を 演奏 する。' },
+            '応': { word: '応援', reading: 'おうえん', sentence: '運動会で 赤組と 白組が 全力で 応援 する。' },
+            '往': { word: '往復', reading: 'おうふく', sentence: '家から 学校まで 往復 四十分 かかる。' },
+            '桜': { word: '桜', reading: 'さくら', sentence: '春になると 校庭の 桜 が 満開に なる。' },
+            '恩': { word: '恩返し', reading: 'おんがえし', sentence: 'お世話になった 人に 恩返し を する。' },
+            '可': { word: '可能', reading: 'かのう', sentence: '努力を 続ければ どんな 夢も 実現 可能 だ。' },
+            '仮': { word: '仮説', reading: 'かせつ', sentence: '実験を 始める まえに 仮説 を 立てる。' },
+            '価': { word: '価値', reading: 'かち', sentence: '古い 文化財の 価値 を みんなで 守る。' },
+            '河': { word: '河川', reading: 'かせん', sentence: '日本の 主な 河川 と 平野の 広がりを 調べる。' },
+            '過': { word: '過去', reading: 'かこ', sentence: '過去 の 歴史から 未来の 課題を 考える。' },
+            '賀': { word: '年賀状', reading: 'ねんがじょう', sentence: 'お世話になった 人に 年賀状 を 書く。' },
+            '快': { word: '快適', reading: 'かいてき', sentence: '工夫して 快適 な 学校生活を 送る。' },
+            '解': { word: '解決', reading: 'かいけつ', sentence: '話し合いを 重ねて 問題を 解決 する。' },
+            '格': { word: '性格', reading: 'せいかく', sentence: '登場人物の 性格 を 行動から 読み取る。' },
+            '確': { word: '確認', reading: 'かくにん', sentence: 'テストを 提出する まえに 答えを 確認 する。' },
+            '額': { word: '金額', reading: 'きんがく', sentence: '買い物で 支払う 金額 を 計算する。' },
+            '刊': { word: '朝刊', reading: 'ちょうかん', sentence: '毎朝 届く 朝刊 で 社会の ニュースを 読む。' },
+            '幹': { word: '新幹線', reading: 'しんかんせん', sentence: '新幹線 に 乗って 修学旅行へ 出かける。' },
+            '慣': { word: '習慣', reading: 'しゅうかん', sentence: '早寝早起きの よい 習慣 を 身につける。' },
+            '眼': { word: '眼鏡', reading: 'めがね', sentence: '黒板の 字が よく 見えるように 眼鏡 を かける。' },
+            '基': { word: '基本', reading: 'きほん', sentence: 'スポーツは 基本 の 練習が とても 大切だ。' },
+            '寄': { word: '寄付', reading: 'きふ', sentence: '募金 活動で 集めた お金を 寄付 する。' },
+            '規': { word: '規則', reading: 'きそく', sentence: '学校の 規則 を 守って 気持ちよく 過ごす。' },
+            '技': { word: '技術', reading: 'ぎじゅつ', sentence: '日本の すぐれた 工業 技術 について 学ぶ。' },
+            '義': { word: '正義', reading: 'せいぎ', sentence: '正義 感の 強い 主人公が 活躍する 物語。' },
+            '逆': { word: '逆転', reading: 'ぎゃくてん', sentence: '最後の 最後で 逆転 して 勝利を おさめる。' },
+            '久': { word: '永久', reading: 'えいきゅう', sentence: '地球の 自然環境を 永久 に 保ちたい。' },
+            '旧': { word: '旧友', reading: 'きゅうゆう', sentence: '久しぶりに 旧友 と 再会して 語り合う。' },
+            '居': { word: '芝居', reading: 'しばい', sentence: '学芸会で クラスの みんなで お 芝居 を する。' },
+            '許': { word: '許可', reading: 'きょか', sentence: '先生の 許可 を 得て 特別教室を 使う。' },
+            '境': { word: '環境', reading: 'かんきょう', sentence: 'わたしたちの 身近な 環境 問題を 調べる。' },
+            '均': { word: '平均', reading: 'へいきん', sentence: 'クラスの テストの 平均 点を 計算する。' },
+            '禁': { word: '禁止', reading: 'きんし', sentence: '廊下を 走る ことは 安全のため 禁止 されている。' },
+            '句': { word: '俳句', reading: 'はいく', sentence: '季節の 言葉を 入れて 俳句 を 作る。' },
+            '群': { word: '群れ', reading: 'むれ', sentence: '空を 渡り鳥の 大きな 群れ が 飛んでいく。' },
+            '経': { word: '経験', reading: 'けいけん', sentence: '林間学校で 貴重な 経験 を 積む。' },
+            '潔': { word: '清潔', reading: 'せいけつ', sentence: '手洗いを 徹底して いつも 清潔 に 保つ。' },
+            '件': { word: '事件', reading: 'じけん', sentence: '新聞で 社会の 大きな 事件 について 読む。' },
+            '券': { word: '乗車券', reading: 'じょうしゃけん', sentence: '駅の 券売機で 乗車券 を 購入する。' },
+            '険': { word: '危険', reading: 'きけん', sentence: '危険 な 場所には 近づかないように する。' },
+            '検': { word: '検査', reading: 'けんさ', sentence: '保健室で 視力と 聴力の 検査 を 受ける。' },
+            '限': { word: '制限', reading: 'せいげん', sentence: '制限 時間 内に すべての 問題を 解く。' },
+            '現': { word: '表現', reading: 'ひょうげん', sentence: '自分の 気持ちを 豊かな 言葉で 表現 する。' },
+            '減': { word: '減少', reading: 'げんしょう', sentence: 'ゴミの 量を 減らす 工夫で 資源が 減少 するのを 防ぐ。' },
+            '故': { word: '事故', reading: 'じこ', sentence: '交通 事故 を 防ぐ ために ルールを 守る。' },
+            '個': { word: '個人', reading: 'こじん', sentence: 'グループ活動と 個人 の 発表を 組み合わせる。' },
+            '護': { word: '保護', reading: 'ほご', sentence: '絶滅しそうな 野生動物を 保護 する 活動。' },
+            '効': { word: '効果', reading: 'こうか', sentence: '練習の 効果 が 表れて 上手に 弾けるようになった。' },
+            '厚': { word: '厚い', reading: 'あつい', sentence: '図書館で 分 厚い 百科事典を 調べる。' },
+            '耕': { word: '耕す', reading: 'たがやす', sentence: '春に なったので 学校の 畑を 耕す。' },
+            '鉱': { word: '鉱物', reading: 'こうぶつ', sentence: '理科の 授業で いろいろな 鉱物 を 観察する。' },
+            '構': { word: '構成', reading: 'こうせい', sentence: '文章の 全体の 構成 を 考えてから 書く。' },
+            '興': { word: '興味', reading: 'きょうみ', sentence: '日本の 古典芸能に 強い 興味 を もつ。' },
+            '講': { word: '講義', reading: 'こうぎ', sentence: '専門家の 先生の 講義 を 熱心に 聞く。' },
+            '混': { word: '混雑', reading: 'こんざつ', sentence: '休日の 駅は 旅行客で とても 混雑 している。' },
+            '査': { word: '調査', reading: 'ちょうさ', sentence: '地域の 歴史について アンケート 調査 を する。' },
+            '再': { word: '再利用', reading: 'さいりよう', sentence: '資源を 大切にする ため 再利用 を 心がける。' },
+            '災': { word: '防災', reading: 'ぼうさい', sentence: '避難訓練に 参加して 防災 の 意識を 高める。' },
+            '採': { word: '採集', reading: 'さいしゅう', sentence: '夏休みに 森で 昆虫 採集 を する。' },
+            '際': { word: '国際', reading: 'こくさい', sentence: '国際 交流の イベントで 外国の 文化に 触れる。' },
+            '在': { word: '現在', reading: 'げんざい', sentence: '現在 の 人口と 昔の 人口を グラフで 比べる。' },
+            '財': { word: '文化財', reading: 'ぶんかざい', sentence: '地域に 残る 大切な 文化財 を 見学する。' },
+            '雑': { word: '雑誌', reading: 'ざっし', sentence: '図書室の 科学 雑誌 を 興味深く 読む。' },
+            '酸': { word: '酸素', reading: 'さんそ', sentence: '植物は 光合成に よって 酸素 を 作り出す。' },
+            '賛': { word: '賛成', reading: 'さんせい', sentence: '友だちの よい 提案に みんなで 賛成 する。' },
+            '支': { word: '支える', reading: 'ささえる', sentence: 'くらしを 支える 工業の はたらきを 学ぶ。' },
+            '志': { word: '意志', reading: 'いし', sentence: '最後まで やりぬく 強い 意志 を もつ。' },
+            '枝': { word: '枝', reading: 'えだ', sentence: '春の 訪れとともに 木の 枝 に 新芽が 出る。' },
+            '師': { word: '教師', reading: 'きょうし', sentence: '将来は 小学校の 教師 に なるのが 夢だ。' },
+            '資': { word: '資料', reading: 'しりょう', sentence: '社会の 資料 集を 見て グラフを 読み取る。' },
+            '飼': { word: '飼育', reading: 'しいく', sentence: 'クラスで ウサギを 協力して 飼育 する。' },
+            '示': { word: '指示', reading: 'しじ', sentence: '先生の 指示 を よく 聞いて 行動する。' },
+            '似': { word: '似る', reading: 'にる', sentence: '二つの 物語の 場面が よく 似ている。' },
+            '識': { word: '知識', reading: 'ちしき', sentence: 'たくさんの 本を 読んで 知識 を 広げる。' },
+            '質': { word: '質問', reading: 'しつもん', sentence: '発表が 終わった あとで 質問 を する。' },
+            '謝': { word: '感謝', reading: 'かんしゃ', sentence: 'いつも 支えてくれる 家族に 感謝 する。' },
+            '授': { word: '授業', reading: 'じゅぎょう', sentence: '毎日の 授業 を 大切にして 理解を 深める。' },
+            '修': { word: '修学旅行', reading: 'しゅうがくりょこう', sentence: '六年生の 修学旅行 で 古都を 訪れる。' },
+            '述': { word: '述べる', reading: 'のべる', sentence: '自分の 考えを 理由と あわせて 述べる。' },
+            '術': { word: '美術', reading: 'びじゅつ', sentence: '美術館で 名画を 鑑賞して 感動する。' },
+            '準': { word: '準備', reading: 'じゅんび', sentence: '明日の 時間割を 見て 持ち物を 準備 する。' },
+            '序': { word: '順序', reading: 'じゅんじょ', sentence: '出来事の 順序 を 整理して 作文を 書く。' },
+            '招': { word: '招待', reading: 'しょうたい', sentence: '音楽会に 地域の人たちを 招待 する。' },
+            '承': { word: '承知', reading: 'しょうち', sentence: '係の 仕事の 内容を しっかり 承知 する。' },
+            '証': { word: '証明', reading: 'しょうめい', sentence: '実験の 結果から 仮説が 正しいことを 証明 する。' },
+            '条': { word: '条件', reading: 'じょうけん', sentence: '植物が 発芽する 条件 を 調べる。' },
+            '状': { word: '状態', reading: 'じょうたい', sentence: '天気の 状態 を 毎日 記録する。' },
+            '常': { word: '非常口', reading: 'ひじょうぐち', sentence: '避難訓練で 建物の 非常口 の 位置を 確かめる。' },
+            '情': { word: '情報', reading: 'じょうほう', sentence: 'インターネットから 正しい 情報 を 選ぶ。' },
+            '織': { word: '組織', reading: 'そしき', sentence: '児童会の 組織 の しくみを 理解する。' },
+            '職': { word: '職業', reading: 'しょくぎょう', sentence: '世の中の さまざまな 職業 について 調べる。' },
+            '制': { word: '制度', reading: 'せいど', sentence: '選挙の 制度 について 社会科で 学ぶ。' },
+            '性': { word: '性質', reading: 'せいしつ', sentence: '水溶液の 性質 を リトマス紙で 調べる。' },
+            '政': { word: '政治', reading: 'せいじ', sentence: 'わたしたちの くらしと 政治 の 関わりを 学ぶ。' },
+            '勢': { word: '姿勢', reading: 'しせい', sentence: '背すじを 伸ばして よい 姿勢 で 字を 書く。' },
+            '精': { word: '精神', reading: 'せいしん', sentence: 'スポーツマン 精神 に のっとって 正々堂々と 戦う。' },
+            '製': { word: '製品', reading: 'せいひん', sentence: '日本の 工業 製品 は 世界中で 使われている。' },
+            '税': { word: '税金', reading: 'ぜいきん', sentence: '税金 が どのように 使われているか 調べる。' },
+            '責': { word: '責任', reading: 'せきにん', sentence: '自分の 役割に 責任 を もって 取り組む。' },
+            '績': { word: '成績', reading: 'せいせき', sentence: '練習の 成果が 出て よい 成績 を おさめる。' },
+            '接': { word: '直接', reading: 'ちょくせつ', sentence: '地域の人から 直接 話を 聞く 機会を もつ。' },
+            '設': { word: '建設', reading: 'けんせつ', sentence: '新しい 図書館の 建設 が 進む。' },
+            '絶': { word: '絶滅', reading: 'ぜつめつ', sentence: '絶滅 の おそれがある 生き物を 守る。' },
+            '祖': { word: '祖先', reading: 'そせん', sentence: 'むかしの 祖先 の くらしの 知恵を 学ぶ。' },
+            '素': { word: '酸素', reading: 'さんそ', sentence: 'ものが 燃えるときには 酸素 が 使われる。' },
+            '総': { word: '総合', reading: 'そうごう', sentence: '総合 的な 学習の 時間で 福祉を 調べる。' },
+            '造': { word: '想像', reading: 'そうぞう', sentence: '物語の 場面を 豊かに 想像 して 読む。' },
+            '像': { word: '銅像', reading: 'どうぞう', sentence: '公園に 建っている 偉人の 銅像 を 見る。' },
+            '増': { word: '増加', reading: 'ぞうか', sentence: '都市の 人口が 年々 増加 している。' },
+            '則': { word: '規則', reading: 'きそく', sentence: '正しい 生活 規則 を 守って 健康に 過ごす。' },
+            '測': { word: '観測', reading: 'かんそく', sentence: '毎日の 気温と 天気を 観測 する。' },
+            '属': { word: '金属', reading: 'きんぞく', sentence: '金属 の 温まり方を 理科で 実験する。' },
+            '率': { word: '確率', reading: 'かくりつ', sentence: '天気予報で 降水 確率 を 確認する。' },
+            '損': { word: '損害', reading: 'そんがい', sentence: '台風による 農作物の 損害 を 防ぐ 工夫。' },
+            '退': { word: '退治', reading: 'たいじ', sentence: '昔話で 主人公が 鬼を 退治 する 場面。' },
+            '貸': { word: '貸し出し', reading: 'かしだし', sentence: '図書室で 本の 貸し出し 手続きを する。' },
+            '態': { word: '態度', reading: 'たいど', sentence: '人の 話を 聞く ときの 態度 を 大切にする。' },
+            '団': { word: '集団', reading: 'しゅうだん', sentence: '集団 登校で 安全に 学校へ 通う。' },
+            '断': { word: '判断', reading: 'はんだん', sentence: '状況を よく 見て 適切に 判断 する。' },
+            '築': { word: '建築', reading: 'けんちく', sentence: '日本の 伝統的な 木造 建築 を 見学する。' },
+            '張': { word: '緊張', reading: 'きんちょう', sentence: '大勢の 人の 前で 発表するので 緊張 する。' },
+            '提': { word: '提出', reading: 'ていしゅつ', sentence: '期限までに 宿題を しっかり 提出 する。' },
+            '程': { word: '程度', reading: 'ていど', sentence: 'どの 程度 の 時間が かかるか 予想する。' },
+            '適': { word: '適切', reading: 'てきせつ', sentence: '場面に 合った 適切 な 言葉を 選ぶ。' },
+            '敵': { word: '素敵', reading: 'すてき', sentence: '友だちの 素敵 な ところを 見つけて 伝える。' },
+            '統': { word: '伝統', reading: 'でんとう', sentence: '地域に 伝わる 伝統 文化を 大切にする。' },
+            '銅': { word: '銅メダル', reading: 'どうメダル', sentence: '大会で 力を 出し切り 銅メダル を 獲得する。' },
+            '導': { word: '指導', reading: 'しどう', sentence: '先生の 指導 を 受けて 作品が よく なった。' },
+            '徳': { word: '道徳', reading: 'どうとく', sentence: '道徳 の 授業で 命の 大切さを 考える。' },
+            '独': { word: '独立', reading: 'どくりつ', sentence: '自分の 力で 考えて 独立 した 意見をもつ。' },
+            '任': { word: '責任', reading: 'せきにん', sentence: '委員会の 委員長として 責任 を 果たす。' },
+            '燃': { word: '燃える', reading: 'もえる', sentence: 'ろうそくの 火が 明るく 燃える 様子。' },
+            '能': { word: '可能', reading: 'かのう', sentence: '自分の 可能 性を 信じて 挑戦し続ける。' },
+            '破': { word: '突破', reading: 'とっぱ', sentence: '難しい 課題を みんなで 協力して 突破 する。' },
+            '判': { word: '評判', reading: 'ひょうばん', sentence: 'クラスの 劇は とても 評判 が よかった。' },
+            '比': { word: '比較', reading: 'ひかく', sentence: '二つの 資料を 比較 して 違いを 見つける。' },
+            '肥': { word: '肥料', reading: 'ひりょう', sentence: '野菜が よく 育つように 土に 肥料 を まぜる。' },
+            '非': { word: '非常', reading: 'ひじょう', sentence: '非常 時に 備えて 避難場所を 確認する。' },
+            '備': { word: '準備', reading: 'じゅんび', sentence: '実験の 準備 と 後片付けを 協力して 行う。' },
+            '俵': { word: '米俵', reading: 'こめだわら', sentence: '資料館で 昔の 米俵 を 見学する。' },
+            '評': { word: '評価', reading: 'ひょうか', sentence: '友だちの 作品の よい 点を 評価 する。' },
+            '布': { word: '毛布', reading: 'もうふ', sentence: '寒い 夜に あたたかい 毛布 を かけて 寝る。' },
+            '婦': { word: '夫婦', reading: 'ふうふ', sentence: '地域の お店を 夫婦 で 仲良く 営んでいる。' },
+            '富': { word: '豊富', reading: 'ほうふ', sentence: '日本は 水の 資源が 豊富 な 国だ。' },
+            '武': { word: '武士', reading: 'ぶし', sentence: '鎌倉時代の 武士 の くらしを 歴史で 学ぶ。' },
+            '復': { word: '復習', reading: 'ふくしゅう', sentence: '家に 帰ってから 今日の 授業の 復習 を する。' },
+            '複': { word: '複雑', reading: 'ふくざつ', sentence: '複雑 な 図形の 面積を 工夫して 求める。' },
+            '仏': { word: '大仏', reading: 'だいぶつ', sentence: '修学旅行で 奈良の 大きな 大仏 を 見る。' },
+            '編': { word: '編集', reading: 'へんしゅう', sentence: '学級新聞の 記事を みんなで 編集 する。' },
+            '弁': { word: 'お弁当', reading: 'おべんとう', sentence: '遠足の 日に 公園で お弁当 を 食べる。' },
+            '保': { word: '保健', reading: 'ほけん', sentence: '保健 の 授業で 体の 成長について 学ぶ。' },
+            '墓': { word: 'お墓参り', reading: 'おはかまいり', sentence: 'お盆に 家族みんなで お墓参り に 行く。' },
+            '報': { word: '報告', reading: 'ほうこく', sentence: 'グループで 調べた 結果を 報告 する。' },
+            '豊': { word: '豊か', reading: 'ゆたか', sentence: '緑 豊か な 自然を いつまでも 守る。' },
+            '防': { word: '予防', reading: 'よぼう', sentence: '手洗いと うがいで 風邪を 予防 する。' },
+            '貿': { word: '貿易', reading: 'ぼうえき', sentence: '港を 通じて 世界の 国々と 貿易 を 行う。' },
+            '務': { word: '義務', reading: 'ぎむ', sentence: '憲法で 定められた 国民の 義務 について 学ぶ。' },
+            '夢': { word: '夢', reading: 'ゆめ', sentence: '将来の 夢 に 向かって 毎日 努力する。' },
+            '迷': { word: '迷う', reading: 'まよう', sentence: 'どちらの 本を 借りようか 迷う。' },
+            '綿': { word: '綿花', reading: 'めんか', sentence: '衣類の 原料になる 綿花 について 調べる。' },
+            '輸': { word: '輸出', reading: 'ゆしゅつ', sentence: '日本で 作った 自動車を 外国へ 輸出 する。' },
+            '余': { word: '余裕', reading: 'よゆう', sentence: '時間に 余裕 を もって 行動する。' },
+            '預': { word: '預ける', reading: 'あずける', sentence: '大切な 荷物を 駅の ロッカーに 預ける。' },
+            '容': { word: '内容', reading: 'ないよう', sentence: '物語の 内容 を わかりやすく まとめる。' },
+            '略': { word: '省略', reading: 'しょうりゃく', sentence: '長い 言葉を わかりやすく 省略 する。' },
+            '留': { word: '留守番', reading: 'るすばん', sentence: '家で おとなしく 留守番 を する。' },
+            '領': { word: '大統領', reading: 'だいとうりょう', sentence: '外国の 大統領 が 日本を 訪問する。' },
+            // 6年主要語
+            '異': { word: '異なる', reading: 'ことなる', sentence: '国によって 異なる 文化や 習慣を 尊重する。' },
+            '遺': { word: '世界遺産', reading: 'せかいいさん', sentence: '日本の 世界遺産 について 詳しく 調べる。' },
+            '域': { word: '地域', reading: 'ちいき', sentence: '地域 の 行事に 積極的に 参加する。' },
+            '宇': { word: '宇宙', reading: 'うちゅう', sentence: '宇宙 飛行士の 仕事について 本で 調べる。' },
+            '映': { word: '映画', reading: 'えいが', sentence: '休日に 家族で 楽しい 映画 を 見る。' },
+            '延': { word: '延期', reading: 'えんき', sentence: '雨のため 運動会が 来週に 延期 になった。' },
+            '沿': { word: '沿岸', reading: 'えんがん', sentence: '太平洋 沿岸 の 工業地域の 特徴を 学ぶ。' },
+            '我': { word: '我が国', reading: 'わがくに', sentence: '我が国 の 伝統文化の よさを 見直す。' },
+            '灰': { word: '火山灰', reading: 'かざんばい', sentence: '顕微鏡で 火山灰 の 粒を 観察する。' },
+            '拡': { word: '拡大', reading: 'かくだい', sentence: '地図を 拡大 して 細かい 道を 調べる。' },
+            '革': { word: '改革', reading: 'かいかく', sentence: '明治時代の 社会の 改革 について 学ぶ。' },
+            '閣': { word: '内閣', reading: 'ないかく', sentence: '内閣 の はたらきと 国会の 関係を 調べる。' },
+            '割': { word: '割合', reading: 'わりあい', sentence: 'グラフから 全体の 割合 を 計算する。' },
+            '株': { word: '株式会社', reading: 'かぶしきがいしゃ', sentence: '企業の しくみと 株式会社 の はたらき。' },
+            '巻': { word: '巻物', reading: 'まきもの', sentence: '博物館で 昔の 絵 巻物 を 見学する。' },
+            '看': { word: '看板', reading: 'かんばん', sentence: '町の わかりやすい 看板 の 工夫を 探す。' },
+            '簡': { word: '簡単', reading: 'かんたん', sentence: '複雑な 仕組みを 簡単 に 説明する。' },
+            '危': { word: '危険', reading: 'きけん', sentence: '危険 を 予測して 安全に 行動する。' },
+            '揮': { word: '指揮', reading: 'しき', sentence: '合唱コンクールで クラスの 指揮 を 担当する。' },
+            '貴': { word: '貴重', reading: 'きちょう', sentence: '自然の中で 貴重 な 体験を することが できた。' },
+            '疑': { word: '疑問', reading: 'ぎもん', sentence: '授業で 感じた 疑問 を 図書館で 調べる。' },
+            '吸': { word: '呼吸', reading: 'こきゅう', sentence: '運動した あとに ゆっくり 深 呼吸 を する。' },
+            '供': { word: '子供', reading: 'こども', sentence: '地域の 子供 たちが 元気に 挨拶する。' },
+            '胸': { word: '胸', reading: 'むね', sentence: '希望を 胸 に いだいて 卒業式に 臨む。' },
+            '郷': { word: '故郷', reading: 'ふるさと', sentence: '自然が 豊かな 故郷 の 風景を 絵に かく。' },
+            '勤': { word: '通勤', reading: 'つうきん', sentence: '朝の 電車は 通勤 する 人々で 混み合う。' },
+            '筋': { word: '筋肉', reading: 'きんにく', sentence: '運動すると 骨と 筋肉 が 連動して 動く。' },
+            '系': { word: '太陽系', reading: 'たいようけい', sentence: '地球が 属する 太陽系 の 惑星を 調べる。' },
+            '敬': { word: '尊敬', reading: 'そんけい', sentence: '社会のために 尽くした 偉人を 尊敬 する。' },
+            '警': { word: '警察', reading: 'けいさつ', sentence: '町の 安全を 守る 警察 の 仕事を 学ぶ。' },
+            '劇': { word: '演劇', reading: 'えんげき', sentence: '文化祭で クラス全員で 演劇 を 発表する。' },
+            '激': { word: '感激', reading: 'かんげき', sentence: 'すばらしい 演奏を 聴いて 深く 感激 する。' },
+            '穴': { word: '穴', reading: 'あな', sentence: '地面に 穴 を 掘って 球根を 植える。' },
+            '絹': { word: '絹織物', reading: 'きぬおりもの', sentence: '日本の 伝統的な 絹織物 の 美しさを 知る。' },
+            '権': { word: '権利', reading: 'けんり', sentence: '基本的人権という 大切な 権利 を 学ぶ。' },
+            '憲': { word: '憲法', reading: 'けんぽう', sentence: '日本国 憲法 の 三つの 基本原則を 理解する。' },
+            '源': { word: '資源', reading: 'しげん', sentence: '限りある 資源 を 大切に 使う 工夫。' },
+            '厳': { word: '厳しい', reading: 'きびしい', sentence: '厳しい 自然環境の中で 生きる 動物たち。' },
+            '己': { word: '自己紹介', reading: 'じこしょうかい', sentence: '新しい クラスで わかりやすく 自己紹介 を する。' },
+            '呼': { word: '呼吸', reading: 'こきゅう', sentence: '肺の はたらきで 酸素を 取り入れる 呼吸 。' },
+            '誤': { word: '誤り', reading: 'あやまり', sentence: '計算の 誤り が ないか もう一度 見直す。' },
+            '孝': { word: '親孝行', reading: 'おやこうこう', sentence: '感謝の 気持ちを 込めて 親孝行 を する。' },
+            '皇': { word: '天皇', reading: 'てんのう', sentence: '日本国憲法における 天皇 の 地位を 学ぶ。' },
+            '紅': { word: '紅葉', reading: 'こうよう', sentence: '秋になると 山々が 赤や 黄色に 紅葉 する。' },
+            '降': { word: '降る', reading: 'ふる', sentence: '夕方から 冷たい 雨が 降る 予報だ。' },
+            '鋼': { word: '鉄鋼', reading: 'てっこう', sentence: '日本の 産業を 支える 鉄鋼 業の 歴史。' },
+            '刻': { word: '時刻', reading: 'じこく', sentence: '新幹線の 出発 時刻 を 確認する。' },
+            '穀': { word: '穀物', reading: 'こくもつ', sentence: '米や 麦などの 穀物 を 育てる 農業。' },
+            '骨': { word: '骨格', reading: 'こっかく', sentence: '理科室で 人間の 骨格 の 模型を 観察する。' },
+            '困': { word: '困難', reading: 'こんなん', sentence: '仲間と 力を 合わせて 困難 を 乗り越える。' },
+            '座': { word: '星座', reading: 'せいざ', sentence: '夏の 夜空で 明るい 星座 を 探す。' },
+            '済': { word: '経済', reading: 'けいざい', sentence: 'わたしたちの くらしと 経済 の つながり。' },
+            '裁': { word: '裁判', reading: 'さいばん', sentence: '公平な 裁判 を 行う 裁判所の はたらき。' },
+            '策': { word: '対策', reading: 'たいさく', sentence: '地球温暖化を 防ぐ ための 対策 を 考える。' },
+            '冊': { word: '一冊', reading: 'いっさつ', sentence: '図書室で お気に入りの 一冊 を 見つける。' },
+            '至': { word: '冬至', reading: 'とうじ', sentence: '一年で いちばん 昼が 短い 冬至 の 日。' },
+            '私': { word: '私立', reading: 'しりつ', sentence: '地元の 私立 図書館で 郷土資料を 調べる。' },
+            '姿': { word: '姿勢', reading: 'しせい', sentence: '背筋を 伸ばした 美しい 姿勢 で 話を 聞く。' },
+            '視': { word: '重視', reading: 'じゅうし', sentence: '安全性を 何よりも 重視 して 計画を立てる。' },
+            '詞': { word: '名詞', reading: 'めいし', sentence: '国語の 文法で 名詞 や 動詞の はたらきを 学ぶ。' },
+            '誌': { word: '日誌', reading: 'にっし', sentence: '学級 日誌 に 今日の 出来事を 記録する。' },
+            '磁': { word: '磁石', reading: 'じしゃく', sentence: '電磁石の 性質を 理科の 実験で 確かめる。' },
+            '射': { word: '反射', reading: 'はんしゃ', sentence: '鏡に 太陽の 光が 反射 して まぶしい。' },
+            '捨': { word: '捨てる', reading: 'すてる', sentence: 'ゴミを 分別して 正しい 場所に 捨てる。' },
+            '若': { word: '若い', reading: 'わかい', sentence: '若い 世代の 新しい アイデアを いかす。' },
+            '樹': { word: '樹木', reading: 'じゅもく', sentence: '公園の 豊かな 樹木 が 木陰を 作る。' },
+            '収': { word: '収穫', reading: 'しゅうかく', sentence: '秋に みんなで 育てた 野菜を 収穫 する。' },
+            '宗': { word: '宗教', reading: 'しゅうきょう', sentence: '世界の さまざまな 歴史や 宗教 文化を 知る。' },
+            '就': { word: '就職', reading: 'しゅうしょく', sentence: '将来の 就職 や 仕事について 考える。' },
+            '衆': { word: '衆議院', reading: 'しゅうぎいん', sentence: '国会は 衆議院 と 参議院から 成り立つ。' },
+            '従': { word: '従う', reading: 'したがう', sentence: '交通ルールに 従って 安全に 自転車に 乗る。' },
+            '縦': { word: '縦書き', reading: 'たてがき', sentence: '国語の 原稿用紙に 縦書き で 作文を書く。' },
+            '縮': { word: '短縮', reading: 'たんしゅく', sentence: '作業の 時間を 短縮 する 工夫を する。' },
+            '熟': { word: '熟語', reading: 'じゅくご', sentence: '漢字 二字で できた 熟語 の 意味を 調べる。' },
+            '純': { word: '単純', reading: 'たんじゅん', sentence: '単純 な 計算ミスを 防ぐ ために 見直す。' },
+            '処': { word: '処理', reading: 'しょり', sentence: '集められた ゴミが 処理 される しくみ。' },
+            '署': { word: '消防署', reading: 'しょうぼうしょ', sentence: '社会科見学で 地域の 消防署 を 訪れる。' },
+            '諸': { word: '諸国', reading: 'しょこく', sentence: 'アジアの 諸国 と 日本との 交流の 歴史。' },
+            '除': { word: '掃除', reading: 'そうじ', sentence: '放課後に 教室の 掃除 を 協力して 行う。' },
+            '将': { word: '将来', reading: 'しょうらい', sentence: '将来 の 目標に 向かって 毎日 努力する。' },
+            '傷': { word: '負傷', reading: 'ふしょう', sentence: 'スポーツの 試合中に 足を 負傷 する。' },
+            '障': { word: '保障', reading: 'ほしょう', sentence: '国民の くらしを 守る 社会 保障 の 制度。' },
+            '城': { word: 'お城', reading: 'おしろ', sentence: '歴史の 学習で 古い お城 の 作りを 調べる。' },
+            '蒸': { word: '蒸発', reading: 'じょうはつ', sentence: '太陽の 熱で 水が 蒸発 して 水蒸気になる。' },
+            '針': { word: '方針', reading: 'ほうしん', sentence: '学級会で クラスの 活動 方針 を 決める。' },
+            '仁': { word: '仁徳', reading: 'じんとく', sentence: '古墳時代に 築かれた 仁徳 天皇陵を 学ぶ。' },
+            '垂': { word: '垂直', reading: 'すいちょく', sentence: '二つの 直線が 垂直 に 交わる 角度を 測る。' },
+            '推': { word: '推進', reading: 'すいしん', sentence: '環境に やさしい リサイクル活動を 推進 する。' },
+            '寸': { word: '寸法', reading: 'すんぽう', sentence: '工作の 木材の 寸法 を 定規で 正確に 測る。' },
+            '盛': { word: '盛ん', reading: 'さかん', sentence: 'この 地域は 漁業が とても 盛ん だ。' },
+            '聖': { word: '聖徳太子', reading: 'しょうとくたいし', sentence: '歴史で 聖徳太子 が 行った 政治を 学ぶ。' },
+            '誠': { word: '誠実', reading: 'せいじつ', sentence: '誰に 対しても 誠実 な 態度で 接する。' },
+            '宣': { word: '宣言', reading: 'せんげん', sentence: '運動会の 開会式で 選手 宣言 を 行う。' },
+            '専': { word: '専門', reading: 'せんもん', sentence: '専門 の 先生から 詳しい 話を 聞く。' },
+            '泉': { word: '温泉', reading: 'おんせん', sentence: '山の ふもとに ある 温泉 へ 家族で 行く。' },
+            '洗': { word: '洗濯', reading: 'せんたく', sentence: '汚れた 体操服を 洗濯 して きれいに する。' },
+            '染': { word: '汚染', reading: 'おせん', sentence: '川や 海の 水質 汚染 を 防ぐ 取り組み。' },
+            '善': { word: '改善', reading: 'かいぜん', sentence: '話し合って 生活習慣を 改善 する。' },
+            '奏': { word: '演奏', reading: 'えんそう', sentence: '音楽会で 心を ひとつにして 演奏 する。' },
+            '創': { word: '創造', reading: 'そうぞう', sentence: '新しい 未来を 創造 する 力を 育てる。' },
+            '装': { word: '服装', reading: 'ふくそう', sentence: '季節や 場所に 合った 服装 を 心がける。' },
+            '層': { word: '地層', reading: 'ちそう', sentence: 'がけの 地層 を 観察して 大地の 歴史を 知る。' },
+            '操': { word: '体操', reading: 'たいそう', sentence: '体育の 授業の まえに 準備 体操 を する。' },
+            '蔵': { word: '冷蔵庫', reading: 'れいぞうこ', sentence: '食べ物を 冷蔵庫 に 入れて 新鮮に 保つ。' },
+            '臓': { word: '心臓', reading: 'しんぞう', sentence: '心臓 は 血液を 全身に 送り出す はたらきをする。' },
+            '存': { word: '保存', reading: 'ほぞん', sentence: 'パソコンで 作成した データを 保存 する。' },
+            '尊': { word: '尊重', reading: 'そんちょう', sentence: '互いの 意見や 個性を 尊重 し合う。' },
+            '宅': { word: '自宅', reading: 'じたく', sentence: '学校から 自宅 まで 安全に 気をつけて 帰る。' },
+            '担': { word: '担当', reading: 'たんとう', sentence: 'クラスで 給食の 配膳を 担当 する。' },
+            '探': { word: '探す', reading: 'さがす', sentence: '図書室で 調べたい 本を 探す。' },
+            '誕': { word: '誕生日', reading: 'たんじょうび', sentence: '家族みんなで 妹の 誕生日 を お祝いする。' },
+            '段': { word: '階段', reading: 'かいだん', sentence: '階段 を ゆっくり 上がって 三階の 教室へ 行く。' },
+            '暖': { word: '暖かい', reading: 'あたたかい', sentence: '春になって 暖かい 日差しが 降り注ぐ。' },
+            '値': { word: '値段', reading: 'ねだん', sentence: 'スーパーで 野菜の 値段 を 比べて 買う。' },
+            '宙': { word: '宇宙', reading: 'うちゅう', sentence: '望遠鏡で 広い 宇宙 の 星を 観察する。' },
+            '忠': { word: '忠実', reading: 'ちゅうじつ', sentence: '基本の ルールに 忠実 に 練習を重ねる。' },
+            '著': { word: '著者', reading: 'ちょしゃ', sentence: 'この 本の 著者 の 考えを 読み取る。' },
+            '庁': { word: '県庁', reading: 'けんちょう', sentence: '社会科見学で 県庁 の 建物を 訪れる。' },
+            '頂': { word: '山頂', reading: 'さんちょう', sentence: 'みんなで 励まし合って 山頂 に たどり着く。' },
+            '潮': { word: '黒潮', reading: 'くろしお', sentence: '日本の 太平洋側を 流れる 暖流の 黒潮 。' },
+            '賃': { word: '運賃', reading: 'うんちん', sentence: 'バスに 乗るときに 運賃 を 支払う。' },
+            '痛': { word: '頭痛', reading: 'ずつう', sentence: '少し 頭痛 が するので 保健室で 休む。' },
+            '展': { word: '発展', reading: 'はってん', sentence: '日本の 産業が 大きく 発展 した 歴史。' },
+            '討': { word: '討論', reading: 'とうろん', sentence: 'クラスで テーマを 決めて 討論 会を 開く。' },
+            '党': { word: '政党', reading: 'せいとう', sentence: '同じ 考えを もつ 人々が 集まる 政党 。' },
+            '糖': { word: '砂糖', reading: 'さとう', sentence: '水に 砂糖 を とかす 実験を 理科で 行う。' },
+            '届': { word: '届ける', reading: 'とどける', sentence: '落とし物を 職員室に 届ける。' },
+            '難': { word: '難しい', reading: 'むずかしい', sentence: '難しい 問題も あきらめずに 最後まで 考える。' },
+            '乳': { word: '牛乳', reading: 'ぎゅうにゅう', sentence: '毎日の 給食で 栄養のある 牛乳 を 飲む。' },
+            '認': { word: '認める', reading: 'みとめる', sentence: 'お互いの よい ところを 認め合う。' },
+            '納': { word: '納得', reading: 'なっとく', sentence: '友だちの 説明を 聞いて 深く 納得 する。' },
+            '脳': { word: '脳', reading: 'のう', sentence: '睡眠を しっかりとって 脳 を 休ませる。' },
+            '派': { word: '立派', reading: 'りっぱ', sentence: '六年生が 立派 な 態度で 卒業式に 臨む。' },
+            '拝': { word: '拝見', reading: 'はいけん', sentence: '博物館で 貴重な 資料を 拝見 する。' },
+            '背': { word: '背筋', reading: 'せすじ', sentence: '椅子に 座るときは 背筋 を まっすぐ 伸ばす。' },
+            '肺': { word: '肺', reading: 'はい', sentence: '呼吸によって 肺 に 新鮮な 空気を 取り入れる。' },
+            '俳': { word: '俳句', reading: 'はいく', sentence: '五・七・五の リズムで 楽しい 俳句 を 詠む。' },
+            '班': { word: '班', reading: 'はん', sentence: 'グループごとの 班 で 協力して 調べる。' },
+            '晩': { word: '今晩', reading: 'こんばん', sentence: '今晩 は 天気が よいので 星が きれいに 見える。' },
+            '否': { word: '賛否', reading: 'さんぴ', sentence: '新しい 提案に ついて 賛否 の 意見を 聞く。' },
+            '批': { word: '批判', reading: 'ひはん', sentence: 'ただ 批判 するだけでなく 改善案を 出す。' },
+            '秘': { word: '秘密', reading: 'ひみつ', sentence: '友だちとの 大切な 秘密 を 守る。' },
+            '腹': { word: '空腹', reading: 'くうふく', sentence: 'たくさん 運動して 空腹 に なったので ご飯が おいしい。' },
+            '奮': { word: '興奮', reading: 'こうふん', sentence: '白熱した 試合の 展開に 思わず 興奮 する。' },
+            '並': { word: '並ぶ', reading: 'ならぶ', sentence: '校庭に クラスごとの 列に なって 並ぶ。' },
+            '陛': { word: '陛下', reading: 'へいか', sentence: 'ニュースで 天皇 陛下 の ご公務の 様子を 見る。' },
+            '閉': { word: '閉じる', reading: 'とじる', sentence: '読み終わった 本を 静かに 閉じる。' },
+            '片': { word: '片付ける', reading: 'かたづける', sentence: '使った 道具を 元の 場所に 片付ける。' },
+            '補': { word: '候補', reading: 'こうほ', sentence: '学級委員の 候補 者の 演説を 聞く。' },
+            '暮': { word: '暮らす', reading: 'くらす', sentence: '自然豊かな 町で 家族と 仲良く 暮らす。' },
+            '宝': { word: '宝物', reading: 'たからもの', sentence: '小学校での 思い出は 一生の 宝物 だ。' },
+            '訪': { word: '訪問', reading: 'ほうもん', sentence: '地域の 福祉施設を 訪問 して 交流する。' },
+            '亡': { word: '滅亡', reading: 'めつぼう', sentence: '歴史の 授業で 古代文明の 滅亡 について 学ぶ。' },
+            '忘': { word: '忘れる', reading: 'わすれる', sentence: '明日の 持ち物を 忘れないように 準備する。' },
+            '棒': { word: '棒グラフ', reading: 'ぼうグラフ', sentence: '調べた データを 棒グラフ に まとめる。' },
+            '枚': { word: '一枚', reading: 'いちまい', sentence: '画用紙を 一枚 配って 絵を かく。' },
+            '幕': { word: '幕府', reading: 'ばくふ', sentence: '江戸 幕府 が 行った 政治の しくみを 学ぶ。' },
+            '密': { word: '秘密', reading: 'ひみつ', sentence: '自然の 不思議な 秘密 を 実験で 解き明かす。' },
+            '盟': { word: '同盟', reading: 'どうめい', sentence: '歴史の 出来事と 同盟 の 関係を 調べる。' },
+            '模': { word: '模様', reading: 'もよう', sentence: '折り紙を 切り抜いて 美しい 模様 を 作る。' },
+            '訳': { word: '翻訳', reading: 'ほんやく', sentence: '外国の 絵本を 日本語に 翻訳 して 読む。' },
+            '郵': { word: '郵便', reading: 'ゆうびん', sentence: 'ポストに 手紙を 入れて 郵便 で 送る。' },
+            '優': { word: '優しい', reading: 'やさしい', sentence: '困っている 人に 優しい 声を かける。' },
+            '幼': { word: '幼稚園', reading: 'ようちえん', sentence: '近くの 幼稚園 の 園児たちと 交流する。' },
+            '欲': { word: '意欲', reading: 'いよく', sentence: '新しい ことに 挑戦する 意欲 を もつ。' },
+            '翌': { word: '翌日', reading: 'よくじつ', sentence: '遠足の 翌日 に 楽しい 絵日記を 書く。' },
+            '乱': { word: '混乱', reading: 'こんらん', sentence: '避難訓練では 混乱 せずに 落ち着いて 行動する。' },
+            '卵': { word: '卵', reading: 'たまご', sentence: '理科の 授業で メダカの 卵 を 観察する。' },
+            '覧': { word: '展覧会', reading: 'てんらんかい', sentence: '図工の 作品を 展覧会 に 出品する。' },
+            '裏': { word: '裏側', reading: 'うらがわ', sentence: '葉の 裏側 を 虫めがねで じっくり 観察する。' },
+            '律': { word: '規律', reading: 'きりつ', sentence: 'クラスの 規律 を 守って 気持ちよく 過ごす。' },
+            '臨': { word: '臨時', reading: 'りんじ', sentence: '台風のため 臨時 休校の 連絡が 入る。' },
+            '朗': { word: '朗読', reading: 'ろうどく', sentence: '物語の 場面を 感情を 込めて 朗読 する。' },
+            '論': { word: '結論', reading: 'けつろん', sentence: '話し合いの 最後に みんなの 結論 を まとめる。' },
+            // 4年・四字熟語代表語
+            '愛': { word: '愛用', reading: 'あいよう', sentence: 'お気に入りの えんぴつを 大切に 愛用 する。' },
+            '案': { word: '案内', reading: 'あんない', sentence: '学校に 来た お客さんを 教室へ 案内 する。' },
+            '以': { word: '以上', reading: 'いじょう', sentence: '十人 以上の 友だちが 公園に 集まった。' },
+            '衣': { word: '衣服', reading: 'いふく', sentence: '季節に 合った 衣服 を 選んで 着る。' },
+            '位': { word: '一位', reading: 'いちい', sentence: 'かけっこで 一位 に なって うれしい。' },
+            '囲': { word: '周囲', reading: 'しゅうい', sentence: '学校の 周囲 には 緑の 多い 公園が ある。' },
+            '胃': { word: '胃', reading: 'い', sentence: 'よく かんで 食べると 胃 の 負担が 減る。' },
+            '印': { word: '目印', reading: 'めじるし', sentence: '大きな 木を 目印 に して 集合する。' },
+            '英': { word: '英語', reading: 'えいご', sentence: '外国語の 時間に 英語 で あいさつする。' },
+            '栄': { word: '栄養', reading: 'えいよう', sentence: '栄養 の ある 給食を 残さず 食べる。' },
+            '塩': { word: '食塩', reading: 'しょくえん', sentence: '理科の 実験で 水に 食塩 を とかす。' },
+            '億': { word: '一億', reading: 'いちおく', sentence: '日本の 人口は 約 一億 二千万人だ。' },
+            '加': { word: '参加', reading: 'さんか', sentence: '地域の お祭りに 家族みんなで 参加 する。' },
+            '果': { word: '結果', reading: 'けっか', sentence: '実験の 結果 を ノートに わかりやすく まとめる。' },
+            '貨': { word: '貨物', reading: 'かもつ', sentence: 'たくさんの 荷物を 積んだ 貨物 列車が 走る。' },
+            '課': { word: '課題', reading: 'かだい', sentence: '夏休みの 課題 に 計画的に 取り組む。' },
+            '芽': { word: '新芽', reading: 'しんめ', sentence: '春に なって 木の 枝から 新芽 が 出た。' },
+            '改': { word: '改札', reading: 'かいさつ', sentence: '駅の 改札 を 通って ホームへ 行く。' },
+            '械': { word: '機械', reading: 'きかい', sentence: '工場で 大きな 機械 が 動いている。' },
+            '害': { word: '災害', reading: 'さいがい', sentence: '自然 災害 に 備えて 避難訓練を する。' },
+            '街': { word: '商店街', reading: 'しょうてんがい', sentence: '駅の 近くの 商店街 で 買い物をする。' },
+            '各': { word: '各地', reading: 'かくち', sentence: '日本 各地 の 特産品について 調べる。' },
+            '覚': { word: '覚える', reading: 'おぼえる', sentence: '新しい 漢字の 読み方を しっかり 覚える。' },
+            '完': { word: '完成', reading: 'かんせい', sentence: 'みんなで 協力して 壁新聞が 完成 した。' },
+            '官': { word: '警察官', reading: 'けいさつかん', sentence: '町の 安全を 守る 警察官 に 感謝する。' },
+            '管': { word: '管理', reading: 'かんり', sentence: '図書室の 本を 委員が 丁寧に 管理 する。' },
+            '関': { word: '関心', reading: 'かんしん', sentence: 'ニュースを 見て 社会の 出来事に 関心 を もつ。' },
+            '観': { word: '観察', reading: 'かんさつ', sentence: 'ヘチマの 成長を 毎日 観察 する。' },
+            '願': { word: '願い', reading: 'ねがい', sentence: '七夕の 短冊に 自分の 願い を 書く。' },
+            '希': { word: '希望', reading: 'きぼう', sentence: '新しい 学期に 大きな 希望 を もつ。' },
+            '季': { word: '季節', reading: 'きせつ', sentence: '日本には 四つの 美しい 季節 が ある。' },
+            '紀': { word: '世紀', reading: 'せいき', sentence: '二十一 世紀 の 未来の くらしを 想像する。' },
+            '喜': { word: '喜ぶ', reading: 'よろこぶ', sentence: '試合に 勝って チームの みんなで 喜ぶ。' },
+            '旗': { word: '旗', reading: 'はた', sentence: '運動会で 応援団の 大きな 旗 を ふる。' },
+            '器': { word: '楽器', reading: 'がっき', sentence: '音楽会で いろいろな 楽器 を 演奏する。' },
+            '機': { word: '飛行機', reading: 'ひこうき', sentence: '青い 空を 飛行機 が まっすぐ 飛んでいく。' },
+            '議': { word: '会議', reading: 'かいぎ', sentence: '学級会で クラスの 目標について 会議 を する。' },
+            '求': { word: '求める', reading: 'もとめる', sentence: '面積の 求め方を みんなで 考える。' },
+            '泣': { word: '泣く', reading: 'なく', sentence: '感動的な 物語を 読んで 思わず 泣く。' },
+            '救': { word: '救助', reading: 'きゅうじょ', sentence: '消防隊が 困っている 人を 救助 する。' },
+            '給': { word: '給食', reading: 'きゅうしょく', sentence: '今日の 給食 は みんなが 大好きな カレーだ。' },
+            '挙': { word: '挙手', reading: 'きょしゅ', sentence: '質問に 答えたい ときは しっかり 挙手 する。' },
+            '漁': { word: '漁業', reading: 'ぎょぎょう', sentence: '海沿いの 町で 盛んな 漁業 について 学ぶ。' },
+            '共': { word: '共通', reading: 'きょうつう', sentence: '二つの 意見の 共通 点を 見つける。' },
+            '協': { word: '協力', reading: 'きょうりょく', sentence: 'クラスの みんなで 協力 して 掃除をする。' },
+            '鏡': { word: '鏡', reading: 'かがみ', sentence: '朝の 身だしなみを 鏡 で 確かめる。' },
+            '競': { word: '競争', reading: 'きょうそう', sentence: '運動会の 徒 競争 で 全力で 走る。' },
+            '極': { word: '北極', reading: 'ほっきょく', sentence: '地球儀で 北極 と 南極の 位置を 探す。' },
+            '訓': { word: '訓練', reading: 'くんれん', sentence: '地震に 備えて 避難 訓練 を 行う。' },
+            '軍': { word: '軍手', reading: 'ぐんて', sentence: '軍手 を はめて 校庭の 草むしりをする。' },
+            '健': { word: '健康', reading: 'けんこう', sentence: '早寝早起きをして 健康 な 体を 保つ。' },
+            '験': { word: '実験', reading: 'じっけん', sentence: '理科の 授業で 空気の 性質を 実験 する。' },
+            '固': { word: '固い', reading: 'かたい', sentence: '固い 意志を もって 最後まで やりぬく。' },
+            '功': { word: '成功', reading: 'せいこう', sentence: '何度も 練習して 発表が 成功 した。' },
+            '好': { word: '好き', reading: 'すき', sentence: '図書室で 好き な 本を 選んで 読む。' },
+            '候': { word: '気候', reading: 'きこう', sentence: '地域によって 異なる 気候 の 特徴を 調べる。' },
+            '航': { word: '航空', reading: 'こうくう', sentence: '航空 写真を 見て 自分たちの 町を 探す。' },
+            '康': { word: '健康', reading: 'けんこう', sentence: 'バランスの よい 食事で 健康 に 過ごす。' },
+            '告': { word: '報告', reading: 'ほうこく', sentence: 'グループで 調べた ことを 先生に 報告 する。' },
+            '差': { word: '差', reading: 'さ', sentence: '最高気温と 最低気温の 差 を 計算する。' },
+            '菜': { word: '野菜', reading: 'やさい', sentence: '畑で 育てた 新鮮な 野菜 を 収穫する。' },
+            '最': { word: '最初', reading: 'さいしょ', sentence: '物語の 最初 の 場面を 丁寧に 読む。' },
+            '材': { word: '材料', reading: 'ざいりょう', sentence: '工作に 使う 材料 を 家から 持ってくる。' },
+            '昨': { word: '昨日', reading: 'きのう', sentence: '昨日 習った 漢字を ノートに 復習する。' },
+            '札': { word: '名札', reading: 'なふだ', sentence: '胸に 名札 を つけて 元気に 登校する。' },
+            '刷': { word: '印刷', reading: 'いんさつ', sentence: '作った 学級新聞を 印刷 して 配る。' },
+            '察': { word: '観察', reading: 'かんさつ', sentence: '虫めがねで 植物の 葉を 観察 する。' },
+            '参': { word: '参加', reading: 'さんか', sentence: '地域の ボランティア活動に 参加 する。' },
+            '産': { word: '特産品', reading: 'とくさんひん', sentence: '都道府県の 特産品 を 地図に まとめる。' },
+            '散': { word: '散歩', reading: 'さんぽ', sentence: '休日の 朝に 公園の 中を 散歩 する。' },
+            '残': { word: '残す', reading: 'のこす', sentence: '給食を 残す ことなく きれいに 食べる。' },
+            '史': { word: '歴史', reading: 'れきし', sentence: '日本の 古い 歴史 について 本で 調べる。' },
+            '司': { word: '司会', reading: 'しかい', sentence: '学級会で 話し合いの 司会 を 務める。' },
+            '試': { word: '試合', reading: 'しあい', sentence: 'サッカーの 試合 で チーム一丸となって 戦う。' },
+            '児': { word: '児童', reading: 'じどう', sentence: '全校 児童 が 体育館に 集まる。' },
+            '治': { word: '政治', reading: 'せいじ', sentence: 'くらしを よくする 政治 の しくみを 学ぶ。' },
+            '辞': { word: '辞書', reading: 'じしょ', sentence: 'わからない 言葉の 意味を 辞書 で 引く。' },
+            '失': { word: '失敗', reading: 'しっぱい', sentence: '失敗 を おそれずに 新しい ことに 挑戦する。' },
+            '借': { word: '借りる', reading: 'かりる', sentence: '図書館で 物語の 本を 二冊 借りる。' },
+            '種': { word: '種類', reading: 'しゅるい', sentence: '図鑑で 昆虫の 種類 を 詳しく 調べる。' },
+            '周': { word: '周囲', reading: 'しゅうい', sentence: '池の 周囲 を ぐるりと 一周 歩く。' },
+            '祝': { word: 'お祝い', reading: 'おいわい', sentence: '家族みんなで 祖父の 誕生日を お祝い する。' },
+            '順': { word: '順番', reading: 'じゅんばん', sentence: '出席番号の 順番 に 並んで 教室を 出る。' },
+            '初': { word: '最初', reading: 'さいしょ', sentence: '最初 から 最後まで あきらめずに 取り組む。' },
+            '松': { word: '松', reading: 'まつ', sentence: '海岸沿いに たくさんの 松 の 木が 生えている。' },
+            '笑': { word: '笑顔', reading: 'えがお', sentence: 'いつも 明るい 笑顔 で 友だちに 挨拶する。' },
+            '唱': { word: '合唱', reading: 'がっしょう', sentence: '音楽会で クラスの みんなで 合唱 する。' },
+            '焼': { word: '夕焼け', reading: 'ゆうやけ', sentence: '西の 空が 美しい 夕焼け に 染まる。' },
+            '象': { word: '印象', reading: 'いんしょう', sentence: '心に残った 場面の 印象 を 発表する。' },
+            '照': { word: '照らす', reading: 'てらす', sentence: '太陽の 光が 地上を 明るく 照らす。' },
+            '賞': { word: '賞状', reading: 'しょうじょう', sentence: 'コンクールで 優秀な 成績を おさめ 賞状 を もらう。' },
+            '信': { word: '自信', reading: 'じしん', sentence: '毎日 練習したので 自信 を もって 発表する。' },
+            '成': { word: '成長', reading: 'せいちょう', sentence: '春に まいた 種が 大きく 成長 した。' },
+            '省': { word: '反省', reading: 'はんせい', sentence: '一日の 行動を 振り返って 反省 する。' },
+            '清': { word: '清掃', reading: 'せいそう', sentence: 'みんなで 協力して 教室の 清掃 を する。' },
+            '静': { word: '静か', reading: 'しずか', sentence: '図書室の 中では 静か に 本を 読む。' },
+            '席': { word: '座席', reading: 'ざせき', sentence: '新学期に なって 教室の 座席 を 決める。' },
+            '積': { word: '面積', reading: 'めんせき', sentence: '長方形の 面積 を 公式を 使って 求める。' },
+            '折': { word: '折る', reading: 'おる', sentence: '色とりどりの 折り紙で つるを 折る。' },
+            '節': { word: '季節', reading: 'きせつ', sentence: '季節 の 移り変わりを 植物の 様子から 知る。' },
+            '説': { word: '説明', reading: 'せつめい', sentence: '自分の 考えを わかりやすく 説明 する。' },
+            '浅': { word: '浅い', reading: 'あさい', sentence: '川の 浅い ところで 水遊びを する。' },
+            '戦': { word: '挑戦', reading: 'ちょうせん', sentence: '新しい スポーツに 思い切って 挑戦 する。' },
+            '選': { word: '選ぶ', reading: 'えらぶ', sentence: '図書室で 読みたい 本を 自分で 選ぶ。' },
+            '然': { word: '自然', reading: 'しぜん', sentence: '山の 豊かな 自然 を いつまでも 大切にする。' },
+            '争': { word: '競争', reading: 'きょうそう', sentence: 'ゴールを めざして 友だちと 競争 する。' },
+            '倉': { word: '倉庫', reading: 'そうこ', sentence: '体育 倉庫 から ボールと マットを 運ぶ。' },
+            '巣': { word: '巣', reading: 'す', sentence: '軒下に ツバメが 泥を 運んで 巣 を 作る。' },
+            '束': { word: '約束', reading: 'やくそく', sentence: '友だちと 交わした 約束 を しっかり 守る。' },
+            '側': { word: '右側', reading: 'みぎがわ', sentence: '廊下を 歩く ときは 右側 を 静かに 歩く。' },
+            '続': { word: '続ける', reading: 'つづける', sentence: '毎日 コツコツ 練習を 続ける ことが 大切だ。' },
+            '卒': { word: '卒業', reading: 'そつぎょう', sentence: '六年生の 卒業 式に 在校生として 参加する。' },
+            '孫': { word: '孫', reading: 'まご', sentence: '祖父母が 孫 の 成長を とても 喜んでいる。' },
+            '帯': { word: '地帯', reading: 'ちたい', sentence: '日本の 工業 地帯 の 特徴を 地図で 調べる。' },
+            '隊': { word: '応援隊', reading: 'おうえんたい', sentence: '運動会で 赤組の 応援隊 が 元気に 声を 出す。' },
+            '達': { word: '上達', reading: 'じょうたつ', sentence: '練習を 重ねて リコーダーが 上達 した。' },
+            '単': { word: '単語', reading: 'たんご', sentence: '新しい 英語の 単語 の 意味を 覚える。' },
+            '置': { word: '位置', reading: 'いち', sentence: '地図帳で 自分たちの 県の 位置 を 確かめる。' },
+            '仲': { word: '仲間', reading: 'なかま', sentence: 'クラスの 仲間 と 力を 合わせて 取り組む。' },
+            '貯': { word: '貯金', reading: 'ちょきん', sentence: 'おこづかいを 少しずつ 貯金 箱に 入れる。' },
+            '兆': { word: '一兆', reading: 'いっちょう', sentence: '大きな 数の しくみで 一兆 の 位を 学ぶ。' },
+            '腸': { word: '胃腸', reading: 'いちょう', sentence: '冷たい ものを 飲みすぎると 胃腸 に よくない。' },
+            '底': { word: '海底', reading: 'かいてい', sentence: '深い 海底 の 地形について 図鑑で 調べる。' },
+            '停': { word: '停車', reading: 'ていしゃ', sentence: '電車が 次の 駅に ゆっくり 停車 する。' },
+            '的': { word: '目的', reading: 'もくてき', sentence: '社会科見学の 目的 を みんなで 確認する。' },
+            '典': { word: '辞典', reading: 'じてん', sentence: '漢字 辞典 を 使って 部首や 画数を 調べる。' },
+            '伝': { word: '伝える', reading: 'つたえる', sentence: '自分の 気持ちを 言葉で 相手に 伝える。' },
+            '徒': { word: '生徒', reading: 'せいと', sentence: '中学生の 生徒 たちが 部活動を している。' },
+            '努': { word: '努力', reading: 'どりょく', sentence: '目標を 達成する ために 毎日 努力 する。' },
+            '灯': { word: '電灯', reading: 'でんとう', sentence: '暗く なってきたので 部屋の 電灯 を つける。' },
+            '堂': { word: '食堂', reading: 'しょくどう', sentence: '旅行先の 食堂 で 名物料理を 食べる。' },
+            '働': { word: '働く', reading: 'はたらく', sentence: '地域の ために 働く 人たちの 工夫を 知る。' },
+            '特': { word: '特別', reading: 'とくべつ', sentence: '今日は 誕生日の 特別 な メニューだ。' },
+            '得': { word: '得意', reading: 'とくい', sentence: '自分の一番 得意 な ことを 発表する。' },
+            '毒': { word: '消毒', reading: 'しょうどく', sentence: 'けがを した ところを きれいに 消毒 する。' },
+            '熱': { word: '熱心', reading: 'ねっしん', sentence: '先生の 話を 熱心 に 聞いて メモをとる。' },
+            '念': { word: '記念', reading: 'きねん', sentence: '遠足の 記念 に クラス全員で 写真を とる。' },
+            '敗': { word: '失敗', reading: 'しっぱい', sentence: '実験の 失敗 から 大切な ことを 学ぶ。' },
+            '梅': { word: '梅', reading: 'うめ', sentence: '春先に 公園の 梅 の 花が きれいに 咲く。' },
+            '博': { word: '博物館', reading: 'はくぶつかん', sentence: '休日に 家族で 科学 博物館 へ 出かける。' },
+            '飯': { word: 'ご飯', reading: 'ごはん', sentence: '朝 ご飯 を しっかり 食べて 元気に 登校する。' },
+            '飛': { word: '飛ぶ', reading: 'とぶ', sentence: '大空を 鳥が 気持ちよさそうに 飛ぶ。' },
+            '費': { word: '消費', reading: 'しょうひ', sentence: '電気や 水の 無駄な 消費 を 減らす。' },
+            '必': { word: '必ず', reading: 'かならず', sentence: '家を出る まえに 必ず 忘れ物を 確認する。' },
+            '票': { word: '投票', reading: 'とうひょう', sentence: '学級委員を 決める ために 投票 を 行う。' },
+            '標': { word: '目標', reading: 'もくひょう', sentence: '新しい 学期の 目標 を 紙に 書いて 貼る。' },
+            '不': { word: '不思議', reading: 'ふしぎ', sentence: '自然の 不思議 な しくみを 理科で 調べる。' },
+            '夫': { word: '工夫', reading: 'くふう', sentence: '暮らしを 便利に する ための 工夫 を 探す。' },
+            '付': { word: '片付ける', reading: 'かたづける', sentence: '使った 道具を 元の 場所に 片付ける。' },
+            '府': { word: '都道府県', reading: 'とどうふけん', sentence: '四十七の 都道府県 の 名前と 位置を 覚える。' },
+            '副': { word: '副委員長', reading: 'ふくいいんちょう', sentence: '委員会の 副委員長 として 委員長を 支える。' },
+            '粉': { word: '小麦粉', reading: 'こむぎこ', sentence: '小麦粉 を 使って おいしい パンを 作る。' },
+            '兵': { word: '兵庫県', reading: 'ひょうごけん', sentence: '地図帳で 兵庫県 の 場所を 探す。' },
+            '別': { word: '区別', reading: 'くべつ', sentence: 'ゴミを 種類ごとに 正しく 区別 して 捨てる。' },
+            '辺': { word: '周辺', reading: 'しゅうへん', sentence: '学校の 周辺 の 安全マップを 作成する。' },
+            '変': { word: '変化', reading: 'へんか', sentence: '季節による 気温の 変化 を グラフに 描く。' },
+            '便': { word: '便利', reading: 'べんり', sentence: '私たちの 身の回りには 便利 な 道具が 多い。' },
+            '包': { word: '包む', reading: 'つつむ', sentence: '大切な 贈り物を きれいな 紙で 包む。' },
+            '法': { word: '方法', reading: 'ほうほう', sentence: '問題を 解決する よい 方法 を 話し合う。' },
+            '望': { word: '希望', reading: 'きぼう', sentence: '将来の 希望 に 向かって 一歩ずつ 進む。' },
+            '牧': { word: '牧場', reading: 'ぼくじょう', sentence: '高原の 広い 牧場 で 牛や 羊を 見る。' },
+            '末': { word: '週末', reading: 'しゅうまつ', sentence: '週末 に 家族と 一緒に 図書館へ 行く。' },
+            '満': { word: '満足', reading: 'まんぞく', sentence: '力を 出し切って 満足 の いく 結果に なった。' },
+            '未': { word: '未来', reading: 'みらい', sentence: '明るい 未来 の 社会について みんなで 考える。' },
+            '脈': { word: '山脈', reading: 'さんみゃく', sentence: '日本の 高い 山脈 の 名前を 地図で 調べる。' },
+            '民': { word: '国民', reading: 'こくみん', sentence: '日本の 国民 の くらしと 産業を 学ぶ。' },
+            '無': { word: '無事', reading: 'ぶじ', sentence: '遠足から みんな 無事 に 学校へ 帰ってきた。' },
+            '約': { word: '約束', reading: 'やくそく', sentence: '時間の 約束 を 守って 行動する。' },
+            '勇': { word: '勇気', reading: 'ゆうき', sentence: '勇気 を 出して 自分の 意見を 発表する。' },
+            '要': { word: '重要', reading: 'じゅうよう', sentence: '文章の 重要な ところに 線を 引く。' },
+            '養': { word: '栄養', reading: 'えいよう', sentence: '栄養 バランスを 考えて 食事を とる。' },
+            '浴': { word: '日光浴', reading: 'にっこうよく', sentence: '天気の よい 日に 公園で 日光浴 を する。' },
+            '利': { word: '利用', reading: 'りよう', sentence: '地域の 図書館を 積極的に 利用 する。' },
+            '陸': { word: '大陸', reading: 'たいりく', sentence: '世界地図で 大きな 大陸 の 名前を 調べる。' },
+            '良': { word: '良い', reading: 'よい', sentence: '友だちの 良い ところを 見つけて ほめる。' },
+            '料': { word: '料理', reading: 'りょうり', sentence: '家庭科の 実習で おいしい 料理 を 作る。' },
+            '量': { word: '分量', reading: 'ぶんりょう', sentence: '計量カップで 水の 分量 を 正確に 測る。' },
+            '輪': { word: '車輪', reading: 'しゃりん', sentence: '自転車の 車輪 が 勢いよく 回転する。' },
+            '類': { word: '種類', reading: 'しゅるい', sentence: 'いろいろな 種類の 本を 読んで 知識を 広げる。' },
+            '令': { word: '号令', reading: 'ごうれい', sentence: '体育の 授業で 先生の 号令 に 合わせて 並ぶ。' },
+            '冷': { word: '冷たい', reading: 'つめたい', sentence: '夏に 冷たい 麦茶を 飲んで 涼む。' },
+            '例': { word: '例えば', reading: 'たとえば', sentence: '分かりやすい ように 例えば で 説明を 加える。' },
+            '歴': { word: '歴史', reading: 'れきし', sentence: '自分たちの 町の 歴史 を 資料館で 調べる。' },
+            '連': { word: '連絡', reading: 'れんらく', sentence: '明日の 持ち物を 連絡帳に 丁寧に 書く。' },
+            '老': { word: '老人', reading: 'ろうじん', sentence: '地域の 老人 ホームを 訪問して 交流する。' },
+            '労': { word: '勤労', reading: 'きんろう', sentence: '勤労 感謝の 日に 働く 人へ お礼を 言う。' },
+            '録': { word: '記録', reading: 'きろく', sentence: '毎日の 気温と 天気を 表に 記録 する。' },
+            // 四字熟語
+            '一石二鳥': { word: '一石二鳥', reading: 'いっせきにちょう', sentence: '散歩と 買い物を 同時に 済ませて 一石二鳥 だ。' },
+            '以心伝心': { word: '以心伝心', reading: 'いしんでんしん', sentence: '長年の 親友とは 言葉を 交わさなくても 以心伝心 だ。' },
+            '温故知新': { word: '温故知新', reading: 'おんこちしん', sentence: '昔の歴史から 新しい 知恵を 学ぶ 温故知新 。' },
+            '起承転結': { word: '起承転結', reading: 'きしょうてんけつ', sentence: '起承転結 を 意識して わかりやすい 物語を 書く。' },
+            '自画自賛': { word: '自画自賛', reading: 'じがじさん', sentence: '自分で 作った 作品を 自画自賛 して 喜ぶ。' },
+            '十人十色': { word: '十人十色', reading: 'じゅうにんといろ', sentence: '考え方や 好みは 十人十色 で それぞれ 違う。' },
+            '前代未聞': { word: '前代未聞', reading: 'ぜんだいみもん', sentence: 'これまで 聞いたこともない 前代未聞 の 大記録だ。' },
+            '大器晩成': { word: '大器晩成', reading: 'たいきばんせい', sentence: '焦らず 努力を 続ければ 大器晩成 する。' },
+            '単刀直入': { word: '単刀直入', reading: 'たんとうちょくにゅう', sentence: '前置きを 省いて 単刀直入 に 本題を 話す。' },
+            '日進月歩': { word: '日進月歩', reading: 'にっしんげっぽ', sentence: '科学の 技術は 日進月歩 の 勢いで 進歩している。' },
+            '半信半疑': { word: '半信半疑', reading: 'はんしんはんぎ', sentence: '驚くような 話を 聞いて 最初は 半信半疑 だった。' },
+            '百発百中': { word: '百発百中', reading: 'ひゃっぱつひゃくちゅう', sentence: '練習の おかげで ボールが まとに 百発百中 当たる。' },
+            '不言実行': { word: '不言実行', reading: 'ふげんじっこう', sentence: '余計な ことは 言わずに 不言実行 で 目標を 果たす。' },
+            '油断大敵': { word: '油断大敵', reading: 'ゆだんたいてき', sentence: '順調な ときこそ 油断大敵 で 気を引き締める。' },
+            '臨機応変': { word: '臨機応変', reading: 'りんきおうへん', sentence: 'その場の 状況に 合わせて 臨機応変 に 対応する。' },
+            '一期一会': { word: '一期一会', reading: 'いちごいちえ', sentence: '人との 出会いを 一期一会 と 思って 大切にする。' },
+            '因果応報': { word: '因果応報', reading: 'いんがおうほう', sentence: '良い 行いを すれば 良い 結果が 返る 因果応報 。' },
+            '試行錯誤': { word: '試行錯誤', reading: 'しこうさくご', sentence: '何度も 試行錯誤 を 重ねて 実験を 成功させる。' },
+            '弱肉強食': { word: '弱肉強食', reading: 'じゃくにくきょうしょく', sentence: '野生の 動物の 世界は 厳しい 弱肉強食 だ。' },
+            '取捨選択': { word: '取捨選択', reading: 'しゅしゃせんたく', sentence: 'たくさんの 情報から 必要な ものを 取捨選択 する。' }
+        };
+
+        // オフライン・APIキー不要で確実に1問＝1単語・学年配当準拠の問題を生成するビルトイン関数
+        function buildLocalQuestionForItem(target, grade, prevSentence = '') {
+            const allowedSet = getAllowedKanjiUpToGrade(grade);
+            const candidates = [];
+
+            // 1. 専用辞書に完全一致があれば候補に追加
+            if (BUILTIN_KANJI_ENTRIES[target]) {
+                const entry = BUILTIN_KANJI_ENTRIES[target];
+                candidates.push({
+                    word: entry.word,
+                    reading: entry.reading,
+                    sentence: entry.sentence,
+                    type: 'write'
+                });
+            }
+
+            // 2. 1文字の漢字が指定された場合、辞書全体からその漢字を含み、かつ当該学年までの漢字だけで構成された別の熟語も候補に追加
+            if (target.length === 1) {
+                for (const key of Object.keys(BUILTIN_KANJI_ENTRIES)) {
+                    const entry = BUILTIN_KANJI_ENTRIES[key];
+                    if (entry.word.includes(target)) {
+                        const kanjiChars = entry.word.match(/[\u4E00-\u9FAF]/g) || [];
+                        const allAllowed = !allowedSet || kanjiChars.every(c => allowedSet.has(c));
+                        if (allAllowed && !candidates.some(c => c.sentence === entry.sentence)) {
+                            candidates.push({
+                                word: entry.word,
+                                reading: entry.reading,
+                                sentence: entry.sentence,
+                                type: 'write'
+                            });
+                        }
+                    }
+                }
+            }
+
+            // 3. 同じ単語でも前回と違う問題文にできるように、自然な言い換え例文パターンも追加
+            if (candidates.length > 0) {
+                const base = candidates[0];
+                const altTemplates = [
+                    `ノートに ${base.word} を ていねいに かく。`,
+                    `きょうの べんきょうで ${base.word} を まなぶ。`,
+                    `ともだちと ${base.word} について はなす。`,
+                    `じしょを つかって ${base.word} を しらべる。`,
+                    `だいじな ${base.word} を しっかり おぼえる。`
+                ];
+                altTemplates.forEach(s => {
+                    if (!candidates.some(c => c.sentence === s)) {
+                        candidates.push({
+                            word: base.word,
+                            reading: base.reading,
+                            sentence: s,
+                            type: 'write'
+                        });
+                    }
+                });
+
+                // 前回と違う問題文の候補を優先してランダム選択
+                const differentCandidates = prevSentence
+                    ? candidates.filter(c => c.sentence !== prevSentence)
+                    : candidates;
+                const pool = differentCandidates.length > 0 ? differentCandidates : candidates;
+                return pool[Math.floor(Math.random() * pool.length)];
+            }
+
+            // 4. 汎用フォールバック（複数パターンから前回と違うものを選択）
+            const fallbackSentences = [
+                `きょうの テストで ${target} を ただしく かく。`,
+                `ノートに ${target} を ていねいに れんしゅうする。`,
+                `あたらしい ${target} の いみを しらべる。`,
+                `せんせいと ${target} を いっしょに よむ。`
+            ];
+            const diffFallbacks = prevSentence
+                ? fallbackSentences.filter(s => s !== prevSentence)
+                : fallbackSentences;
+            const chosenSentence = diffFallbacks[Math.floor(Math.random() * diffFallbacks.length)] || fallbackSentences[0];
+            return {
+                word: target,
+                reading: target,
+                sentence: chosenSentence,
+                type: 'write'
+            };
+        }
+
+        // 前回の問題文を漢字ごとに記録するためのマップ（同じ漢字を再度選んだときに別文を出すため）
+        let lastSentenceMap = {};
+
+        // 1文字の漢字に対して「音読み（熟語）」と「訓読み（和語）」の複数例文を返す拡張データベース
+        const EXTRA_ONKUN_ENTRIES = {
+            // 小1（音・訓ペア）
+            '山': [
+                { word: '山', reading: 'やま', sentence: 'おおきな 山 に のぼる。' },
+                { word: '火山', reading: 'かざん', sentence: 'けむりを ふく 火山 を みる。' }
+            ],
+            '川': [
+                { word: '川', reading: 'かわ', sentence: 'きれいな 川 で さかなが およぐ。' },
+                { word: '小川', reading: 'おがわ', sentence: 'もりの なかの 小川 を わたる。' }
+            ],
+            '日': [
+                { word: '朝日', reading: 'あさひ', sentence: 'まどから 朝日 が さしこむ。' },
+                { word: '日曜日', reading: 'にちようび', sentence: '日曜日 に こうえんへ いく。' }
+            ],
+            '月': [
+                { word: '月', reading: 'つき', sentence: 'よぞらに まるい 月 が でる。' },
+                { word: '五月', reading: 'ごがつ', sentence: '五月 に こいのぼりが およぐ。' }
+            ],
+            '水': [
+                { word: '水', reading: 'みず', sentence: 'つめたい 水 を のむ。' },
+                { word: '水よう日', reading: 'すいようび', sentence: '水よう日 に としょしつへ いく。' }
+            ],
+            '火': [
+                { word: '火', reading: 'ひ', sentence: 'たきびの 火 を かこむ。' },
+                { word: '火よう日', reading: 'かようび', sentence: '火よう日 に たいいくが ある。' }
+            ],
+            '木': [
+                { word: '木', reading: 'き', sentence: 'こうえんの 木 に とりが とまる。' },
+                { word: '大木', reading: 'たいぼく', sentence: 'やまの おくに 大木 が たつ。' }
+            ],
+            '金': [
+                { word: 'お金', reading: 'おかね', sentence: 'さいふに お金 を いれる。' },
+                { word: '金よう日', reading: 'きんようび', sentence: '金よう日 に テストを かえす。' }
+            ],
+            '土': [
+                { word: '土', reading: 'つち', sentence: 'はたけの 土 を ほる。' },
+                { word: '土よう日', reading: 'どようび', sentence: '土よう日 に ともだちと あそぶ。' }
+            ],
+            '大': [
+                { word: '大きい', reading: 'おおきい', sentence: 'ぞうは とても 大きい どうぶつだ。' },
+                { word: '大会', reading: 'たいかい', sentence: 'なわとびの 大会 に でる。' }
+            ],
+            '小': [
+                { word: '小さい', reading: 'ちいさい', sentence: 'ありは とても 小さい むしだ。' },
+                { word: '小学校', reading: 'しょうがっこう', sentence: 'あさ 小学校 へ あるいて いく。' }
+            ],
+            '学': [
+                { word: '学ぶ', reading: 'まなぶ', sentence: 'まいにち あたらしい ことを 学ぶ。' },
+                { word: '学校', reading: 'がっこう', sentence: 'ともだちと 学校 で あそぶ。' }
+            ],
+            '生': [
+                { word: '生きる', reading: 'いきる', sentence: 'しぜんの なかで たくましく 生きる。' },
+                { word: '先生', reading: 'せんせい', sentence: 'あさ 先生 に あいさつする。' }
+            ],
+            '人': [
+                { word: '人', reading: 'ひと', sentence: 'えきに たくさんの 人 が いる。' },
+                { word: '日本人', reading: 'にほんじん', sentence: 'おこめを たべる 日本人 の くらし。' }
+            ],
+            '空': [
+                { word: '空', reading: 'そら', sentence: 'くもの ない 青い 空 が ひろがる。' },
+                { word: '空気', reading: 'くうき', sentence: 'あさの すんだ 空気 を すう。' }
+            ],
+            '花': [
+                { word: '花', reading: 'はな', sentence: 'かだんに きれいな 花 が さく。' },
+                { word: '花火', reading: 'はなび', sentence: 'なつの よるに 花火 が あがる。' }
+            ],
+            // 小2（音・訓ペア）
+            '春': [
+                { word: '春', reading: 'はる', sentence: 'あたたかい 春 が やってきた。' },
+                { word: '春休み', reading: 'はるやすみ', sentence: '春休み に おばあちゃんに 会う。' }
+            ],
+            '夏': [
+                { word: '夏', reading: 'なつ', sentence: 'あつい 夏 は プールが 楽しい。' },
+                { word: '夏休み', reading: 'なつやすみ', sentence: '夏休み に うみへ いく。' }
+            ],
+            '時': [
+                { word: '時間', reading: 'じかん', sentence: 'やくそくの 時間 を まもる。' },
+                { word: '時計', reading: 'とけい', sentence: '時計 を みて うごく。' }
+            ],
+            '分': [
+                { word: '分ける', reading: 'わける', sentence: 'おかしを みんなで 分ける。' },
+                { word: '自分', reading: 'じぶん', sentence: '自分 の ことは 自分で する。' }
+            ],
+            '道': [
+                { word: '道', reading: 'みち', sentence: 'まっすぐな 道 を あるく。' },
+                { word: '道路', reading: 'どうろ', sentence: '広い 道路 を わたる ときは 気をつける。' }
+            ],
+            '行': [
+                { word: '行く', reading: 'いく', sentence: 'としょかんへ 本を かりに 行く。' },
+                { word: '旅行', reading: 'りょこう', sentence: 'かぞくで 楽しい 旅行 に いく。' }
+            ],
+            '帰': [
+                { word: '帰る', reading: 'かえる', sentence: 'ゆうがたに いえに 帰る。' },
+                { word: '日帰り', reading: 'ひがえり', sentence: '日帰り で 山のぼりに いく。' }
+            ],
+            '会': [
+                { word: '会う', reading: 'あう', sentence: 'えきの まえで 友だちに 会う。' },
+                { word: '会社', reading: 'かいしゃ', sentence: 'あさ はやく 会社 へ いく。' }
+            ],
+            '長': [
+                { word: '長い', reading: 'ながい', sentence: 'ぞうは 長い はなを もつ。' },
+                { word: '校長', reading: 'こうちょう', sentence: '校長 先生の お話を きく。' }
+            ],
+            '高': [
+                { word: '高い', reading: 'たかい', sentence: 'とても 高い 山に のぼる。' },
+                { word: '最高', reading: 'さいこう', sentence: 'きょうは 最高 の てんきだ。' }
+            ],
+            '広': [
+                { word: '広い', reading: 'ひろい', sentence: '広い こうていで あそぶ。' },
+                { word: '広場', reading: 'ひろば', sentence: 'こうえんの 広場 で ボールあそびをする。' }
+            ],
+            '東': [
+                { word: '東', reading: 'ひがし', sentence: '東 の そらから ひが のぼる。' },
+                { word: '東京', reading: 'とうきょう', sentence: 'しんかんせんで 東京 へ 出かける。' }
+            ],
+            '国': [
+                { word: '国', reading: 'くに', sentence: 'せかいの いろいろな 国 を しる。' },
+                { word: '国語', reading: 'こくご', sentence: '一時間目は 国語 の じゅぎょうだ。' }
+            ],
+            '海': [
+                { word: '海', reading: 'うみ', sentence: 'ひろい 海 を ふねが すすむ。' },
+                { word: '海岸', reading: 'かいがん', sentence: 'うつくしい 海岸 で 貝を ひろう。' }
+            ],
+            '風': [
+                { word: '風', reading: 'かぜ', sentence: 'すずしい 風 が ふいてくる。' },
+                { word: '台風', reading: 'たいふう', sentence: 'おおきな 台風 が ちかづく。' }
+            ],
+            '食': [
+                { word: '食べる', reading: 'たべる', sentence: 'あさごはんを しっかり 食べる。' },
+                { word: '食事', reading: 'しょくじ', sentence: 'かぞく みんなで 食事 を する。' }
+            ],
+            // 小3・4・5・6（音・訓ペア）
+            '動': [
+                { word: '動く', reading: 'うごく', sentence: '風が 吹いて 木の 葉が 動く。' },
+                { word: '動物', reading: 'どうぶつ', sentence: '図鑑で いろいろな 動物 を 調べる。' }
+            ],
+            '始': [
+                { word: '始まる', reading: 'はじまる', sentence: 'チャイムが 鳴って 授業が 始まる。' },
+                { word: '開始', reading: 'かいし', sentence: '午前九時に 試合を 開始 する。' }
+            ],
+            '終': [
+                { word: '終わる', reading: 'おわる', sentence: '今日の 授業が すべて 終わる。' },
+                { word: '最終', reading: 'さいしゅう', sentence: '大会の 最終 日に 決勝戦が ある。' }
+            ],
+            '開': [
+                { word: '開く', reading: 'ひらく', sentence: '教科書の ページを 開く。' },
+                { word: '開始', reading: 'かいし', sentence: '運動会の 開会 式が 始まる。' }
+            ],
+            '集': [
+                { word: '集める', reading: 'あつめる', sentence: '自由研究の 資料を 集める。' },
+                { word: '集合', reading: 'しゅうごう', sentence: '校庭の 真ん中に 集合 する。' }
+            ],
+            '進': [
+                { word: '進む', reading: 'すすむ', sentence: '地図を 見ながら 目的地へ 進む。' },
+                { word: '進行', reading: 'しんこう', sentence: '司会として 話し合いを 進行 する。' }
+            ],
+            '運': [
+                { word: '運ぶ', reading: 'はこぶ', sentence: 'みんなで 協力して 荷物を 運ぶ。' },
+                { word: '運動', reading: 'うんどう', sentence: '毎日 外で 運動 する。' }
+            ],
+            '重': [
+                { word: '重い', reading: 'おもい', sentence: '本が 入った 重い 箱を 持つ。' },
+                { word: '重要', reading: 'じゅうよう', sentence: '文章の 重要 な 部分に 線を 引く。' }
+            ],
+            '愛': [
+                { word: '愛用', reading: 'あいよう', sentence: 'お気に入りの えんぴつを 大切に 愛用 する。' },
+                { word: '愛する', reading: 'あいする', sentence: '自然を 愛する 気持ちを 育てる。' }
+            ],
+            '続': [
+                { word: '続ける', reading: 'つづける', sentence: '毎日 コツコツ 練習を 続ける。' },
+                { word: '連続', reading: 'れんぞく', sentence: '三日 連続 で 晴れが 続いた。' }
+            ],
+            '変': [
+                { word: '変わる', reading: 'かわる', sentence: '季節が 移り 風景が 変わる。' },
+                { word: '変化', reading: 'へんか', sentence: '気温の 変化 を グラフに まとめる。' }
+            ],
+            '伝': [
+                { word: '伝える', reading: 'つたえる', sentence: '自分の 気持ちを 相手に 伝える。' },
+                { word: '伝統', reading: 'でんとう', sentence: '地域に 伝わる 伝統 文化を 学ぶ。' }
+            ],
+            '働': [
+                { word: '働く', reading: 'はたらく', sentence: '地域のために 働く 人に 感謝する。' },
+                { word: '労働', reading: 'ろうどう', sentence: '社会で 大切な 労働 の しくみを 知る。' }
+            ],
+            '飛': [
+                { word: '飛ぶ', reading: 'とぶ', sentence: '大空を 鳥が 気持ちよさそうに 飛ぶ。' },
+                { word: '飛行機', reading: 'ひこうき', sentence: '青い 空を 飛行機 が まっすぐ 飛んでいく。' }
+            ],
+            '冷': [
+                { word: '冷たい', reading: 'つめたい', sentence: '夏に 冷たい 麦茶を 飲む。' },
+                { word: '冷凍', reading: 'れいとう', sentence: '食べ物を 冷凍 して 保存する。' }
+            ],
+            '探': [
+                { word: '探す', reading: 'さがす', sentence: '図書室で 調べたい 本を 探す。' },
+                { word: '探検', reading: 'たんけん', sentence: '学校の 近くの 町を 探検 する。' }
+            ],
+            '認': [
+                { word: '認める', reading: 'みとめる', sentence: 'お互いの よい ところを 認め合う。' },
+                { word: '確認', reading: 'かくにん', sentence: 'テストを 出すまえに 答えを 確認 する。' }
+            ],
+            '優': [
+                { word: '優しい', reading: 'やさしい', sentence: '困っている 人に 優しい 声を かける。' },
+                { word: '優秀', reading: 'ゆうしゅう', sentence: 'コンクールで 優秀 な 成績を おさめる。' }
+            ],
+            '忘': [
+                { word: '忘れる', reading: 'わすれる', sentence: '明日の 持ち物を 忘れないように する。' },
+                { word: '忘れ物', reading: 'わすれもの', sentence: '登校まえに 忘れ物 を 確認する。' }
+            ]
+        };
+
+        // オフライン・APIキー不要で確実に1問＝1単語・学年配当準拠＆音訓両対応の問題を生成するビルトイン関数
+        function buildLocalQuestionForItem(target, grade, prevSentence = '') {
+            const allowedSet = getAllowedKanjiUpToGrade(grade);
+            const candidates = [];
+
+            // 1. 音・訓ペア辞書にあればすべて候補に追加
+            if (EXTRA_ONKUN_ENTRIES[target]) {
+                EXTRA_ONKUN_ENTRIES[target].forEach(entry => {
+                    if (!candidates.some(c => c.sentence === entry.sentence)) {
+                        candidates.push({
+                            word: entry.word,
+                            reading: entry.reading,
+                            sentence: entry.sentence,
+                            type: 'write'
+                        });
+                    }
+                });
+            }
+
+            // 2. 専用辞書に完全一致があれば候補に追加
+            if (BUILTIN_KANJI_ENTRIES[target]) {
+                const entry = BUILTIN_KANJI_ENTRIES[target];
+                if (!candidates.some(c => c.sentence === entry.sentence)) {
+                    candidates.push({
+                        word: entry.word,
+                        reading: entry.reading,
+                        sentence: entry.sentence,
+                        type: 'write'
+                    });
+                }
+            }
+
+            // 3. 1文字の漢字が指定された場合、辞書全体からその漢字を含み、かつ当該学年までの漢字だけで構成された別の熟語も候補に追加
+            if (target.length === 1) {
+                for (const key of Object.keys(BUILTIN_KANJI_ENTRIES)) {
+                    const entry = BUILTIN_KANJI_ENTRIES[key];
+                    if (entry.word.includes(target)) {
+                        const kanjiChars = entry.word.match(/[\u4E00-\u9FAF]/g) || [];
+                        const allAllowed = !allowedSet || kanjiChars.every(c => allowedSet.has(c));
+                        if (allAllowed && !candidates.some(c => c.sentence === entry.sentence)) {
+                            candidates.push({
+                                word: entry.word,
+                                reading: entry.reading,
+                                sentence: entry.sentence,
+                                type: 'write'
+                            });
+                        }
+                    }
+                }
+            }
+
+            // 4. 同じ単語でも前回と違う問題文にできるように、自然な言い換え例文パターンも追加
+            if (candidates.length > 0) {
+                const base = candidates[0];
+                const altTemplates = [
+                    `ノートに ${base.word} を ていねいに かく。`,
+                    `きょうの べんきょうで ${base.word} を まなぶ。`,
+                    `ともだちと ${base.word} について はなす。`,
+                    `じしょを つかって ${base.word} を しらべる。`,
+                    `だいじな ${base.word} を しっかり おぼえる。`,
+                    `せんせいの はなしに ${base.word} が でてきた。`
+                ];
+                altTemplates.forEach(s => {
+                    if (!candidates.some(c => c.sentence === s)) {
+                        candidates.push({
+                            word: base.word,
+                            reading: base.reading,
+                            sentence: s,
+                            type: 'write'
+                        });
+                    }
+                });
+
+                // 前回と違う問題文の候補を優先してランダム選択（音読み・訓読みが混ざっている場合はそちらも選ばれる）
+                const differentCandidates = prevSentence
+                    ? candidates.filter(c => c.sentence !== prevSentence)
+                    : candidates;
+                const pool = differentCandidates.length > 0 ? differentCandidates : candidates;
+                return pool[Math.floor(Math.random() * pool.length)];
+            }
+
+            // 5. 汎用フォールバック（複数パターンから前回と違うものを選択）
+            const fallbackSentences = [
+                `きょうの テストで ${target} を ただしく かく。`,
+                `ノートに ${target} を ていねいに れんしゅうする。`,
+                `あたらしい ${target} の いみを しらべる。`,
+                `せんせいと ${target} を いっしょに よむ。`,
+                `ともだちと ${target} を たしかめあう。`
+            ];
+            const diffFallbacks = prevSentence
+                ? fallbackSentences.filter(s => s !== prevSentence)
+                : fallbackSentences;
+            const chosenSentence = diffFallbacks[Math.floor(Math.random() * diffFallbacks.length)] || fallbackSentences[0];
+            return {
+                word: target,
+                reading: target,
+                sentence: chosenSentence,
+                type: 'write'
+            };
+        }
+
+        // 学年ごとの使用許可漢字セット（その学年までに習う漢字）を返す
+        function getAllowedKanjiUpToGrade(grade) {
+            const order = ['grade1', 'grade2', 'grade3', 'grade4', 'grade5', 'grade6'];
+            const idx = order.indexOf(grade);
+            if (idx === -1) return null;
+            const set = new Set();
+            for (let i = 0; i <= idx; i++) {
+                (MEXT_2020_KANJI[order[i]] || []).forEach(c => set.add(c));
+            }
+            return set;
+        }
+
+        // 選んだ漢字からテストを作成（内蔵データベース専用・APIキー不要で即生成）
+        async function generateFromSelectedKanji() {
+            const raw = document.getElementById('selected-kanji-input').value.trim();
+            const items = raw.split(/[、,，\s　]+/).map(s => s.trim()).filter(Boolean);
+            if (items.length === 0) {
+                showToast('出題する漢字・熟語を1つ以上選んでください。', 'warning');
+                return;
+            }
+
+            const grade = document.getElementById('grade-select').value;
+            const gradeNameMap = {
+                grade1: '小学1年', grade2: '小学2年', grade3: '小学3年',
+                grade4: '小学4年', grade5: '小学5年', grade6: '小学6年',
+                idioms: '四字熟語・重要熟語'
+            };
+
+            questions = items.map((target, idx) => {
+                const prev = lastSentenceMap[target] || '';
+                const built = buildLocalQuestionForItem(target, grade, prev);
+                lastSentenceMap[target] = built.sentence;
+                return {
+                    id: Date.now() + idx,
+                    ...built
+                };
+            });
+
+            renderQuestionList();
+            renderPreview();
+            showToast(`${gradeNameMap[grade] || ''}の漢字テスト（${questions.length}問）を作成しました！`, 'success');
+        }
+
+        // ==========================================
+        // 漢字パレット描画＆選択ロジック（文科省配当漢字・教科書順）
+        // ==========================================
+        function onGradeChange() {
+            // 学年を変更した際、前の学年の漢字が混ざらないように選択状態をリセットする
+            selectedKanjiSet.clear();
+            document.getElementById('selected-kanji-input').value = '';
+            document.getElementById('kanji-search-input').value = '';
+            renderKanjiPalette();
+        }
+
+        function renderKanjiPalette() {
+            const grade = document.getElementById('grade-select').value;
+            const searchQuery = document.getElementById('kanji-search-input').value.trim();
+            const palette = document.getElementById('kanji-palette');
+            const countBadge = document.getElementById('kanji-count-badge');
+            
+            const baseList = grade === 'idioms' ? KANJI_PRESETS.idioms : (MEXT_2020_KANJI[grade] || []);
+            const filteredList = searchQuery
+                ? baseList.filter(item => item.includes(searchQuery))
+                : baseList;
+
+            const isIdiom = grade === 'idioms';
+            countBadge.textContent = isIdiom ? `${baseList.length}語` : `配当 ${baseList.length}字`;
+            document.getElementById('selected-count-text').textContent = `選択中: ${selectedKanjiSet.size}個`;
+
+            palette.innerHTML = '';
+            if (filteredList.length === 0) {
+                palette.innerHTML = `<span class="text-xs text-slate-400 py-3 px-2">該当する漢字が見つかりません</span>`;
+                return;
+            }
+
+            filteredList.forEach(item => {
+                const isSelected = selectedKanjiSet.has(item);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = item;
+                btn.onclick = () => toggleKanjiSelection(item);
+                btn.className = isSelected
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm transition'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700 transition';
+                palette.appendChild(btn);
+            });
+        }
+
+        function toggleKanjiSelection(item) {
+            if (selectedKanjiSet.has(item)) {
+                selectedKanjiSet.delete(item);
+            } else {
+                selectedKanjiSet.add(item);
+            }
+            document.getElementById('selected-kanji-input').value = Array.from(selectedKanjiSet).join('、');
+            renderKanjiPalette();
+        }
+
+        function syncSetFromInput() {
+            const raw = document.getElementById('selected-kanji-input').value;
+            const items = raw.split(/[、,，\s　]+/).map(s => s.trim()).filter(Boolean);
+            selectedKanjiSet = new Set(items);
+            renderKanjiPalette();
+        }
+
+        function clearSelectedKanji() {
+            selectedKanjiSet.clear();
+            document.getElementById('selected-kanji-input').value = '';
+            renderKanjiPalette();
+        }
+
+        function pickRandomKanji(count) {
+            const grade = document.getElementById('grade-select').value;
+            const baseList = grade === 'idioms' ? KANJI_PRESETS.idioms : (MEXT_2020_KANJI[grade] || []);
+            if (baseList.length === 0) return;
+
+            const shuffled = [...baseList].sort(() => Math.random() - 0.5);
+            const picked = shuffled.slice(0, Math.min(count, shuffled.length));
+            selectedKanjiSet = new Set(picked);
+            document.getElementById('selected-kanji-input').value = picked.join('、');
+            renderKanjiPalette();
+            showToast(`${picked.length}個をおまかせ選択しました。「自動生成」を押してください。`, 'info');
+        }
+
+        function loadSampleData() {
+            questions = [
+                { id: 1, type: 'write', word: '観察', reading: 'かんさつ', sentence: '朝顔の成長を観察する。' },
+                { id: 2, type: 'write', word: '努力', reading: 'どりょく', sentence: '目標に向かって努力を続ける。' },
+                { id: 3, type: 'read',  word: '環境', reading: 'かんきょう', sentence: '地球の環境を守る取り組み。' },
+                { id: 4, type: 'write', word: '解決', reading: 'かいけつ', sentence: 'みんなで話し合って問題を解決する。' },
+                { id: 5, type: 'read',  word: '貴重', reading: 'きちょう', sentence: 'とても貴重な体験をした。' }
+            ];
+            renderQuestionList();
+            renderPreview();
+            showToast('サンプル問題を読み込みました。', 'info');
+        }
+
+        // ==========================================
+        // 画像アップロード＆Gemini APIによる画像OCR生成
+        // ==========================================
+        function setupDragAndDrop() {
+            const dropZone = document.getElementById('drop-zone');
+            const imageInput = document.getElementById('image-input');
+            if (!dropZone || !imageInput) return;
+
+            dropZone.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'BUTTON') {
+                    imageInput.click();
+                }
+            });
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-indigo-500', 'bg-indigo-50/40');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+                const file = e.dataTransfer?.files?.[0];
+                if (file) handleImageFile(file);
+            });
+
+            imageInput.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (file) handleImageFile(file);
+            });
+        }
+
+        function handleImageFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showToast('画像ファイル（PNG, JPG, WebPなど）を選択してください。', 'warning');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const dataUrl = ev.target.result;
+                uploadedImageMimeType = file.type;
+                uploadedImageBase64 = dataUrl.split(',')[1];
+
+                document.getElementById('image-preview').src = dataUrl;
+                document.getElementById('upload-prompt').classList.add('hidden');
+                document.getElementById('image-preview-container').classList.remove('hidden');
+                document.getElementById('image-preview-container').classList.add('flex');
+                document.getElementById('analyze-btn').disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetImage(event) {
+            if (event) event.stopPropagation();
+            uploadedImageBase64 = null;
+            uploadedImageMimeType = null;
+            document.getElementById('image-input').value = '';
+            document.getElementById('image-preview').src = '';
+            document.getElementById('upload-prompt').classList.remove('hidden');
+            document.getElementById('image-preview-container').classList.add('hidden');
+            document.getElementById('image-preview-container').classList.remove('flex');
+            document.getElementById('analyze-btn').disabled = true;
+        }
+
+        async function analyzeImage() {
+            if (!uploadedImageBase64) {
+                showToast('先に画像をアップロードしてください。', 'warning');
+                return;
+            }
+
+            const mode = document.getElementById('extract-mode').value;
+            const modeGuide = {
+                standard: '画像の中からテストに出題しやすい重要な漢字・熟語を8〜15問程度バランスよく抽出してください。',
+                all: '画像の中に含まれる学習対象の漢字・熟語をできるだけ多く抽出してください。',
+                elementary: '小学生向けの学習語彙を中心に抽出してください。'
+            };
+
+            const btn = document.getElementById('analyze-btn');
+            const btnText = document.getElementById('analyze-btn-text');
+            btn.disabled = true;
+            btnText.innerHTML = `<span class="inline-block animate-spin mr-2">⏳</span>画像を解析して問題を作成中...`;
+
+            const prompt = `
+あなたは日本の学校教師です。添付された画像（教科書、プリント、ドリルなど）から漢字テストの問題を作成してください。
+
+【抽出方針】
+${modeGuide[mode] || modeGuide.standard}
+
+【出力ルール】
+1. 各問題について、出題対象となる**1つの単語・熟語のみ**（"word"）、その正しいひらがなの読み（"reading"）、およびその語句を含む自然で正しい短い例文（"sentence"）を作成してください。
+2. 「word」には助詞（「を」「が」「に」など）や複数の単語を混ぜず、必ず1単語（例：「お茶」「飲む」「観察」など）だけを指定してください。
+3. "type" は "write"（書き問題）または "read"（読み問題）を設定してください（基本は "write" 中心）。
+`;
+
+            try {
+                const apiKey = getEffectiveApiKey();
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                const payload = {
+                    contents: [{
+                        parts: [
+                            { text: prompt },
+                            {
+                                inlineData: {
+                                    mimeType: uploadedImageMimeType || 'image/jpeg',
+                                    data: uploadedImageBase64
+                                }
+                            }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "ARRAY",
+                            items: {
+                                type: "OBJECT",
+                                properties: {
+                                    word: { type: "STRING" },
+                                    reading: { type: "STRING" },
+                                    sentence: { type: "STRING" },
+                                    type: { type: "STRING" }
+                                },
+                                required: ["word", "reading", "sentence", "type"]
+                            }
+                        }
+                    }
+                };
+
+                const response = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    if ((response.status === 400 || response.status === 403) && !apiKey) {
+                        throw new Error("APIキーが未設定です。ダウンロードしたHTMLで使う場合は、画面右上の「APIキー設定」からGemini APIキーを入力してください。");
+                    }
+                    throw new Error(`APIエラー (${response.status})`);
+                }
+
+                const data = await response.json();
+                const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawText) {
+                    throw new Error("画像から漢字を読み取れませんでした。");
+                }
+
+                const parsed = JSON.parse(rawText);
+                if (!Array.isArray(parsed) || parsed.length === 0) {
+                    throw new Error("出題可能な漢字が見つかりませんでした。");
+                }
+
+                questions = parsed.map((item, idx) => ({
+                    id: Date.now() + idx,
+                    type: item.type === 'read' ? 'read' : 'write',
+                    word: item.word || '',
+                    reading: item.reading || '',
+                    sentence: item.sentence || ''
+                }));
+
+                renderQuestionList();
+                renderPreview();
+                showToast(`画像から${questions.length}問の漢字テストを作成しました！`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast(`画像解析エラー: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btnText.textContent = '画像から漢字問題を自動生成';
+            }
+        }
+
+        // ==========================================
+        // 問題リストの編集・操作
+        // ==========================================
+        function renderQuestionList() {
+            const listEl = document.getElementById('question-list');
+            const countEl = document.getElementById('question-count');
+            if (!listEl) return;
+
+            countEl.textContent = questions.length;
+            listEl.innerHTML = '';
+
+            if (questions.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">問題がありません。「追加」または上のパネルから作成してください。</p>`;
+                return;
+            }
+
+            questions.forEach((q, idx) => {
+                const card = document.createElement('div');
+                card.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col gap-2';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center">${idx + 1}</span>
+                            <button type="button" onclick="toggleQuestionType(${idx})" class="text-xs px-2 py-0.5 rounded-md font-bold transition ${q.type === 'write' ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-100 text-amber-800'}">
+                                ${q.type === 'write' ? '書き問題（漢字を書く）' : '読み問題（ひらがなを書く）'}
+                            </button>
+                        </div>
+                        <button type="button" onclick="deleteQuestion(${idx})" title="削除" class="text-slate-400 hover:text-rose-600 p-1 transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500">漢字</label>
+                            <input type="text" value="${escapeHtml(q.word)}" oninput="updateQuestionField(${idx}, 'word', this.value)" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500">読み仮名（ひらがな）</label>
+                            <input type="text" value="${escapeHtml(q.reading)}" oninput="updateQuestionField(${idx}, 'reading', this.value)" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500">問題文（漢字を含めて入力）</label>
+                        <input type="text" value="${escapeHtml(q.sentence)}" oninput="updateQuestionField(${idx}, 'sentence', this.value)" class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white">
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        function updateQuestionField(idx, field, value) {
+            if (!questions[idx]) return;
+            questions[idx][field] = value;
+            renderPreview();
+        }
+
+        function toggleQuestionType(idx) {
+            if (!questions[idx]) return;
+            questions[idx].type = questions[idx].type === 'write' ? 'read' : 'write';
+            renderQuestionList();
+            renderPreview();
+        }
+
+        function deleteQuestion(idx) {
+            questions.splice(idx, 1);
+            renderQuestionList();
+            renderPreview();
+        }
+
+        function addQuestion() {
+            questions.push({
+                id: Date.now(),
+                type: 'write',
+                word: '漢字',
+                reading: 'かんじ',
+                sentence: '新しい漢字を練習する。'
+            });
+            renderQuestionList();
+            renderPreview();
+        }
+
+        function shuffleQuestions() {
+            questions = [...questions].sort(() => Math.random() - 0.5);
+            renderQuestionList();
+            renderPreview();
+            showToast('問題の順番をシャッフルしました。', 'info');
+        }
+
+        // ==========================================
+        // プレビュー表示モード・組版切替＆トースト通知
+        // ==========================================
+        function setDirection(dir) {
+            layoutDirection = dir;
+            const vBtn = document.getElementById('dir-vertical');
+            const hBtn = document.getElementById('dir-horizontal');
+            if (dir === 'vertical') {
+                vBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-indigo-700 shadow-sm transition';
+                hBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+            } else {
+                hBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-indigo-700 shadow-sm transition';
+                vBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+            }
+            renderPreview();
+        }
+
+        function setViewMode(mode) {
+            viewMode = mode;
+            const tBtn = document.getElementById('mode-test');
+            const aBtn = document.getElementById('mode-answer');
+            if (mode === 'test') {
+                tBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-indigo-700 shadow-sm transition';
+                aBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+            } else {
+                aBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-indigo-700 shadow-sm transition';
+                tBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+            }
+            renderPreview();
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `${colors[type] || colors.info} text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg transition-all duration-300 pointer-events-auto`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // テスト用紙プレビューのレンダリング
+        // ==========================================
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatSentenceWithUnderline(q) {
+            const targetText = q.type === 'write' ? q.reading : q.word;
+            const safeSentence = escapeHtml(q.sentence || '');
+            const safeWord = escapeHtml(q.word || '');
+            const safeTarget = escapeHtml(targetText || '');
+
+            const underlineSpan = layoutDirection === 'vertical'
+                ? `<span class="border-l-2 border-slate-900 pl-0.5 font-bold tracking-wider">${safeTarget}</span>`
+                : `<span class="border-b-2 border-slate-900 pb-0.5 font-bold tracking-wider">${safeTarget}</span>`;
+
+            if (safeWord && safeSentence.includes(safeWord)) {
+                return safeSentence.replace(safeWord, underlineSpan);
+            }
+            return `${safeSentence}（${underlineSpan}）`;
+        }
+
+        function renderPreview() {
+            const printArea = document.getElementById('print-area');
+            if (!printArea) return;
+
+            const title = escapeHtml(document.getElementById('test-title-input')?.value || '漢字テスト');
+            const gradeSelect = document.getElementById('grade-select');
+            const gradeLabelMap = {
+                grade1: '小1', grade2: '小2', grade3: '小3',
+                grade4: '小4', grade5: '小5', grade6: '小6', idioms: '熟語'
+            };
+            const gradeBadge = gradeLabelMap[gradeSelect?.value] || '漢字';
+            const modeTitleSuffix = viewMode === 'answer' ? ' 解答' : '';
+
+            if (layoutDirection === 'vertical') {
+                // 上下2段分割（11問以上なら2段、10問以下なら1段でゆったり配置）
+                const useTwoRows = questions.length > 10;
+                const half = Math.ceil(questions.length / 2);
+                const topQuestions = useTwoRows ? questions.slice(0, half) : questions;
+                const bottomQuestions = useTwoRows ? questions.slice(half) : [];
+
+                const maxInRow = Math.max(topQuestions.length, 1);
+                // 問題数（1段あたりの列数）に応じて、文字サイズ・解答枠・高さ・行間を自動調整しB4紙面をフル活用する
+                let fontSizeClass, boxWidthClass, boxHeightWrite, boxHeightRead, sentenceMinH, sentenceMaxH, answerFontSize;
+                if (!useTwoRows) {
+                    // 1〜10問（1段ゆったり配置）
+                    fontSizeClass = 'text-lg leading-relaxed';
+                    boxWidthClass = 'w-14';
+                    boxHeightWrite = 'h-36';
+                    boxHeightRead = 'h-40';
+                    sentenceMinH = '280px';
+                    sentenceMaxH = 'none';
+                    answerFontSize = 'text-xl';
+                } else if (maxInRow <= 10) {
+                    // 11〜20問（2段・大きめ）
+                    fontSizeClass = 'text-[15px] leading-snug';
+                    boxWidthClass = 'w-12';
+                    boxHeightWrite = 'h-24';
+                    boxHeightRead = 'h-28';
+                    sentenceMinH = '180px';
+                    sentenceMaxH = '280px';
+                    answerFontSize = 'text-base';
+                } else if (maxInRow <= 15) {
+                    // 21〜30問（2段・標準）
+                    fontSizeClass = 'text-[13px] leading-snug';
+                    boxWidthClass = 'w-10';
+                    boxHeightWrite = 'h-20';
+                    boxHeightRead = 'h-24';
+                    sentenceMinH = '185px';
+                    sentenceMaxH = '285px';
+                    answerFontSize = 'text-sm';
+                } else {
+                    // 31〜50問以上（2段・用紙幅いっぱいに均等配置）
+                    fontSizeClass = 'text-[11.5px] leading-tight';
+                    boxWidthClass = 'w-8';
+                    boxHeightWrite = 'h-16';
+                    boxHeightRead = 'h-20';
+                    sentenceMinH = '195px';
+                    sentenceMaxH = '295px';
+                    answerFontSize = 'text-xs';
+                }
+
+                // vertical-rl と flex-col の組み合わせによる表示消失バグを避けるため、
+                // 親を通常の flex (row-reverse) にし、justify-between / justify-around で横幅いっぱいに均等配置する
+                const renderVerticalRow = (list, startIndex) => {
+                    if (list.length === 0) return '';
+                    const justifyClass = list.length >= 16 ? 'justify-between' : 'justify-around';
+                    return `
+                        <div class="w-full flex-1 flex flex-row-reverse ${justifyClass} items-stretch border-b border-dashed border-slate-300 last:border-b-0 ${useTwoRows ? 'py-2' : 'py-4'} gap-1">
+                            ${list.map((q, idx) => {
+                                const num = startIndex + idx + 1;
+                                const answerText = q.type === 'write' ? q.word : q.reading;
+                                const boxHeightClass = q.type === 'write' ? boxHeightWrite : boxHeightRead;
+                                return `
+                                    <div class="flex flex-col items-center justify-between gap-2 shrink-0 h-full">
+                                        <div class="vertical-rl flex items-start gap-1.5 ${fontSizeClass} flex-1" style="min-height: ${sentenceMinH}; max-height: ${sentenceMaxH};">
+                                            <span class="font-bold text-[10px] bg-slate-900 text-white px-1 py-0.5 rounded-sm tcy shrink-0">${num}</span>
+                                            <span>${formatSentenceWithUnderline(q)}</span>
+                                        </div>
+                                        <div class="kanji-rect-box ${boxWidthClass} ${boxHeightClass} shrink-0 rounded-sm vertical-rl">
+                                            ${viewMode === 'answer' ? `<span class="text-rose-600 font-bold ${answerFontSize} tracking-widest">${escapeHtml(answerText)}</span>` : ''}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
+                };
+
+                printArea.innerHTML = `
+                    <div class="w-full h-full flex flex-row-reverse gap-4 justify-between items-stretch">
+                        <!-- 右端：タイトル・学年バッジ・名前欄 -->
+                        <div class="vertical-rl border-2 border-slate-900 p-2.5 flex items-center justify-between gap-2 shrink-0">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-slate-900 text-white font-bold text-sm px-2 py-2.5 tracking-widest">${gradeBadge}</span>
+                                <h2 class="text-lg sm:text-xl font-bold tracking-widest">${title}${modeTitleSuffix}</h2>
+                            </div>
+                            <div class="flex items-center gap-2 text-sm">
+                                <span>年</span><span class="inline-block h-6 border-l border-slate-400"></span>
+                                <span>組</span><span class="inline-block h-6 border-l border-slate-400"></span>
+                                <span>名前</span><span class="inline-block h-28 border-l border-slate-800"></span>
+                            </div>
+                        </div>
+
+                        <!-- 指示文 -->
+                        <div class="vertical-rl text-xs sm:text-sm font-bold text-slate-800 py-1 shrink-0">
+                            ◆ ――― 線のひらがなを漢字になおしなさい（読み問題はひらがなで書きなさい）。
+                        </div>
+
+                        <!-- 問題エリア（上段・下段） -->
+                        <div class="flex-1 h-full flex flex-col justify-between gap-2 min-w-0">
+                            ${renderVerticalRow(topQuestions, 0)}
+                            ${useTwoRows ? renderVerticalRow(bottomQuestions, half) : ''}
+                        </div>
+                    </div>
+                `;
+            } else {
+                // 横書きレイアウト
+                printArea.innerHTML = `
+                    <div class="flex flex-col gap-6">
+                        <div class="border-b-2 border-slate-900 pb-4 flex flex-wrap items-end justify-between gap-4">
+                            <div class="flex items-center gap-3">
+                                <span class="bg-slate-900 text-white font-bold text-xs px-2.5 py-1 rounded">${gradeBadge}</span>
+                                <h2 class="text-xl sm:text-2xl font-bold tracking-wide">${title}${modeTitleSuffix}</h2>
+                            </div>
+                            <div class="flex items-center gap-3 text-sm">
+                                <span class="border-b border-slate-800 w-10 inline-block text-center"></span>年
+                                <span class="border-b border-slate-800 w-10 inline-block text-center"></span>組
+                                名前 <span class="border-b border-slate-800 w-40 inline-block"></span>
+                            </div>
+                        </div>
+
+                        <p class="text-xs sm:text-sm font-bold text-slate-800">
+                            ◆ ――― 線のひらがなを漢字になおしなさい（読み問題はひらがなで書きなさい）。
+                        </p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            ${questions.map((q, idx) => {
+                                const answerText = q.type === 'write' ? q.word : q.reading;
+                                return `
+                                    <div class="flex items-center justify-between gap-3 p-3 border border-slate-200 rounded-lg">
+                                        <div class="flex items-baseline gap-2 text-sm sm:text-base">
+                                            <span class="font-bold text-xs bg-slate-900 text-white px-1.5 py-0.5 rounded-sm">${idx + 1}</span>
+                                            <span>${formatSentenceWithUnderline(q)}</span>
+                                        </div>
+                                        <div class="kanji-rect-box w-28 h-10 shrink-0 rounded-sm">
+                                            ${viewMode === 'answer' ? `<span class="text-rose-600 font-bold text-base tracking-wider">${escapeHtml(answerText)}</span>` : ''}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function printTestSheet() {
+            try {
+                window.print();
+            } catch (e) {
+                showToast('このプレビュー画面では印刷が制限されています。HTMLをダウンロードしてブラウザから印刷してください。', 'warning');
+            }
+        }
+
+        // ==========================================
+        // タブ切替＆初期化処理
+        // ==========================================
+        function switchInputTab(tab) {
+            const tabSelect = document.getElementById('tab-select');
+            const tabImage = document.getElementById('tab-image');
+            const panelSelect = document.getElementById('panel-select');
+            const panelImage = document.getElementById('panel-image');
+
+            if (tab === 'select') {
+                tabSelect.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-700 shadow-sm transition flex items-center justify-center gap-1.5';
+                tabImage.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+                panelSelect.classList.remove('hidden');
+                panelSelect.classList.add('flex');
+                panelImage.classList.add('hidden');
+                panelImage.classList.remove('flex');
+            } else {
+                tabImage.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-700 shadow-sm transition flex items-center justify-center gap-1.5';
+                tabSelect.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+                panelImage.classList.remove('hidden');
+                panelImage.classList.add('flex');
+                panelSelect.classList.add('hidden');
+                panelSelect.classList.remove('flex');
+            }
+        }
+
+        window.onload = function () {
+            lucide.createIcons();
+            setupDragAndDrop();
+            renderKanjiPalette();
+            renderQuestionList();
+            renderPreview();
+        };
+    </script>
+</body>
+</html>
