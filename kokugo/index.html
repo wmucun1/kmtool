@@ -18,14 +18,14 @@
   .brand{font-weight:800;font-size:20px}
   .brand span{color:var(--blue)}
   .badge{background:var(--soft-orange);border:1px solid #fde2a8;color:#92400e;padding:5px 10px;border-radius:999px;font-size:13px;font-weight:700}
-  .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
-  .hero{background:linear-gradient(135deg,#1d4ed8,#2563eb 55%,#0ea5e9);color:#fff;border-radius:24px;padding:28px;box-shadow:0 12px 30px rgba(37,99,235,.22)}
-  .hero h1{margin:0 0 10px;font-size:clamp(26px,4vw,40px);line-height:1.25}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 16px 48px}
+  .hero{background:linear-gradient(135deg,#1d4ed8,#2563eb 55%,#0ea5e9);color:#fff;border-radius:18px;padding:18px 22px;box-shadow:0 12px 30px rgba(37,99,235,.22)}
+  .hero h1{margin:0 0 6px;font-size:clamp(22px,3vw,30px);line-height:1.25}
   .hero p{margin:0;line-height:1.8;max-width:760px}
   .points{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
   .point{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:14px;line-height:1.6}
   .point b{display:block;font-size:17px;margin-bottom:4px}
-  .panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:18px}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 18px;margin-top:14px}
   .controls{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:16px;align-items:start}
   .label{font-size:13px;font-weight:800;color:var(--muted);letter-spacing:.04em;margin-bottom:8px}
   .segmented{display:flex;background:#eef2f7;border-radius:12px;padding:4px;gap:4px}
@@ -41,7 +41,7 @@
   .btn-orange{background:var(--orange);color:#3b2503}
   .btn-ghost{background:#fff;border:2px solid #dbe4ef;color:var(--ink)}
   .btn:active{transform:translateY(1px)}
-  .sheet{background:var(--paper);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px rgba(60,50,20,.12);padding:34px 38px;margin-top:18px}
+  .sheet{background:var(--paper);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px rgba(60,50,20,.12);padding:28px 38px;margin-top:14px}
   .sheet-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:3px solid var(--ink);padding-bottom:14px}
   .unit{font-size:13px;font-weight:800;color:var(--blue-dark);letter-spacing:.06em}
   .sheet h2{margin:4px 0 0;font-size:26px;line-height:1.35}
@@ -107,12 +107,7 @@
 <main class="wrap">
   <section class="hero">
     <h1>説明文「抜き出す → 文にする」</h1>
-    <p>読解でつまずくのは、答えが分からないからだけではありません。「本文のどこを見ればいいか」「見つけた言葉をどう文にするか」が見えないからです。このプリントは、その2つを分けて練習します。</p>
-    <div class="points">
-      <div class="point"><b>ヒントあり／なし</b>最初は言葉の候補つき。慣れたらヒントを消して自力で。</div>
-      <div class="point"><b>段階分け</b>やさしい・ふつう・チャレンジの3段階。今の力から始められます。</div>
-      <div class="point"><b>答えつき</b>模範解答だけでなく、どこを見たかまで分かる解説つき。</div>
-    </div>
+    <p>本文から答えの言葉を抜き出し、答えの文にする練習です。ヒントあり／なし・3段階・答えつき。</p>
   </section>
 
   <section class="panel controls-panel" aria-label="プリントの設定">
@@ -160,21 +155,21 @@
 
     <div class="instruction">文章を読んで、問いに答えましょう。まず答えになる言葉を本文から抜き出し、次に、その言葉を使って答えの文にしましょう。</div>
 
-    <div class="passage" id="passage"></div>
+    <div class="passage" id="passage"><p class="title">「春の雨」</p><p>春に降る雨は、植物にとって大切なものです。冬の間、土の中で休んでいた種は、雨の水を吸って芽を出します。</p><p>また、雨は土をやわらかくします。やわらかくなった土では、根がのびやすくなります。だから春の雨は、植物が育ち始めるための助けになるのです。</p></div>
 
     <section class="question">
       <span class="q-label">問い</span>
-      <div class="q-text" id="question"></div>
+      <div class="q-text" id="question">筆者は、春の雨は植物にとってどんなものだと言っていますか。</div>
 
       <div class="step">
         <h3><em>ステップ1</em>抜き出した言葉を書こう</h3>
-        <div class="hint-box" id="hintBox"></div>
+        <div class="hint-box" id="hintBox"><b>ヒント：</b>答えの言葉は、このあたりにあります。見つけたら線を引いてみよう。<div class="chips"><span class="chip">大切なもの</span><span class="chip">芽を出します</span><span class="chip">育ち始めるための助け</span></div></div>
         <div class="write-line"></div>
       </div>
 
       <div class="step">
         <h3><em>ステップ2</em>答えの文にしよう</h3>
-        <div class="starter" id="starter"></div>
+        <div class="starter" id="starter">文の形：春の雨は、植物にとって＿＿＿＿＿＿ものです。</div>
         <div class="write-box"></div>
       </div>
 
@@ -185,9 +180,9 @@
 
       <div class="answer-box" id="answerBox">
         <h3>答え・解説（先生・保護者用）</h3>
-        <div>抜き出す言葉：<b id="answerWords"></b></div>
-        <div class="model" id="answerModel"></div>
-        <div id="answerWhy"></div>
+        <div>抜き出す言葉：<b id="answerWords">大切なもの／植物が育ち始めるための助け</b></div>
+        <div class="model" id="answerModel">春の雨は、植物にとって大切なもので、育ち始めるための助けになるものです。</div>
+        <div id="answerWhy">最初と最後の文に、筆者の言いたいことが書かれています。理由（芽を出す、根がのびる）ではなく、まとめの言葉を抜き出します。</div>
         <div>採点の目安：抜き出した言葉が合っていれば、文の細部は問わないでください。</div>
       </div>
     </section>
