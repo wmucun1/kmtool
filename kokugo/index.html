@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>国語プリント｜説明文「抜き出す→文にする」</title>
+<style>
+  :root{
+    --ink:#263238; --muted:#6b7a83; --paper:#fffdf7; --line:#e7dfcf;
+    --blue:#2563eb; --blue-dark:#1e40af; --orange:#f59e0b; --green:#16a34a;
+    --soft-blue:#eff6ff; --soft-orange:#fff7e6; --soft-green:#f0fdf4;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;color:var(--ink);background:#f4f1e8}
+  a{color:var(--blue-dark)}
+  .topbar{background:#fff;border-bottom:1px solid var(--line);padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{font-weight:800;font-size:20px}
+  .brand span{color:var(--blue)}
+  .badge{background:var(--soft-orange);border:1px solid #fde2a8;color:#92400e;padding:5px 10px;border-radius:999px;font-size:13px;font-weight:700}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
+  .hero{background:linear-gradient(135deg,#1d4ed8,#2563eb 55%,#0ea5e9);color:#fff;border-radius:24px;padding:28px;box-shadow:0 12px 30px rgba(37,99,235,.22)}
+  .hero h1{margin:0 0 10px;font-size:clamp(26px,4vw,40px);line-height:1.25}
+  .hero p{margin:0;line-height:1.8;max-width:760px}
+  .points{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
+  .point{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:14px;line-height:1.6}
+  .point b{display:block;font-size:17px;margin-bottom:4px}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:18px}
+  .controls{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:16px;align-items:start}
+  .label{font-size:13px;font-weight:800;color:var(--muted);letter-spacing:.04em;margin-bottom:8px}
+  .segmented{display:flex;background:#eef2f7;border-radius:12px;padding:4px;gap:4px}
+  .segmented button{flex:1;border:0;background:transparent;padding:10px 6px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer;color:#475569}
+  .segmented button.active{background:#fff;color:var(--blue-dark);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .toggle-row{display:flex;gap:8px;flex-wrap:wrap}
+  .toggle{border:2px solid #dbe4ef;background:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-weight:800;cursor:pointer;color:#475569}
+  .toggle.on{border-color:var(--blue);background:var(--soft-blue);color:var(--blue-dark)}
+  .toggle.answer.on{border-color:var(--green);background:var(--soft-green);color:#166534}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .btn{border:0;border-radius:12px;padding:13px 18px;font:inherit;font-weight:800;cursor:pointer}
+  .btn-primary{background:var(--blue);color:#fff}
+  .btn-orange{background:var(--orange);color:#3b2503}
+  .btn-ghost{background:#fff;border:2px solid #dbe4ef;color:var(--ink)}
+  .btn:active{transform:translateY(1px)}
+  .sheet{background:var(--paper);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px rgba(60,50,20,.12);padding:34px 38px;margin-top:18px}
+  .sheet-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:3px solid var(--ink);padding-bottom:14px}
+  .unit{font-size:13px;font-weight:800;color:var(--blue-dark);letter-spacing:.06em}
+  .sheet h2{margin:4px 0 0;font-size:26px;line-height:1.35}
+  .meta{text-align:right;font-size:13px;color:var(--muted);line-height:1.7;white-space:nowrap}
+  .name-line{display:flex;gap:18px;margin:16px 0 4px;font-size:14px}
+  .name-line span{border-bottom:1px solid #9aa7b1;min-width:180px;display:inline-block;height:22px}
+  .name-line .date span{min-width:110px}
+  .instruction{background:var(--soft-blue);border-left:5px solid var(--blue);padding:12px 14px;border-radius:0 10px 10px 0;line-height:1.75;margin:18px 0}
+  .passage{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:19px;line-height:2.05;letter-spacing:.02em}
+  .passage p{margin:0 0 12px;text-indent:1em}
+  .passage .title{text-indent:0;font-weight:800;font-size:21px;text-align:center;margin-bottom:16px}
+  mark{background:#fde68a;padding:0 2px;border-radius:3px}
+  .question{margin-top:24px;border-top:2px dashed #cbd5e1;padding-top:18px}
+  .q-label{display:inline-block;background:var(--ink);color:#fff;font-weight:800;padding:4px 10px;border-radius:6px;margin-bottom:10px}
+  .q-text{font-size:19px;font-weight:800;line-height:1.7}
+  .step{margin-top:18px}
+  .step h3{margin:0 0 8px;font-size:16px}
+  .step h3 em{font-style:normal;background:var(--orange);color:#3b2503;border-radius:6px;padding:2px 8px;margin-right:8px}
+  .hint-box{background:var(--soft-orange);border:1px dashed #f59e0b;border-radius:12px;padding:12px 14px;line-height:1.8;margin-bottom:10px}
+  .hint-box b{color:#92400e}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .chip{background:#fff;border:1px solid #f2c66d;border-radius:999px;padding:5px 12px;font-weight:700}
+  .write-line{border-bottom:2px solid #b6c2cc;height:42px}
+  .write-box{border:2px solid #b6c2cc;border-radius:10px;min-height:92px;padding:12px;line-height:2;background:repeating-linear-gradient(transparent,transparent 39px,#e5edf3 40px)}
+  .starter{color:var(--muted);font-size:15px}
+  .answer-box{display:none;margin-top:22px;background:var(--soft-green);border:2px solid #86efac;border-radius:14px;padding:16px 18px;line-height:1.85}
+  .answer-box.show{display:block}
+  .answer-box h3{margin:0 0 8px;color:#166534}
+  .answer-box .model{font-size:18px;font-weight:800}
+  .check{margin-top:18px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;line-height:1.9}
+  .roadmap{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+  .road{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff;line-height:1.65}
+  .road b{display:block;margin-bottom:4px}
+  .road.now{border-color:var(--blue);background:var(--soft-blue)}
+  .road small{color:var(--muted)}
+  .foot{color:var(--muted);font-size:13px;line-height:1.8;margin-top:18px;text-align:center}
+  @media(max-width:820px){
+    .points,.controls,.roadmap{grid-template-columns:1fr}
+    .sheet{padding:24px 18px}
+    .sheet-head{flex-direction:column}
+    .meta{text-align:left}
+    .passage{font-size:17px}
+  }
+  @media print{
+    @page{size:A4;margin:14mm}
+    body{background:#fff}
+    .topbar,.hero,.panel.controls-panel,.roadmap-panel,.foot{display:none!important}
+    .wrap{max-width:none;padding:0}
+    .sheet{box-shadow:none;border:0;border-radius:0;padding:0;margin:0}
+    .passage{font-size:12.5pt;line-height:1.95}
+    .q-text{font-size:12.5pt}
+    .write-box{min-height:28mm}
+    .answer-box{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">km<span>tool</span> 国語プリント</div>
+  <div class="badge">ぜんぶ無料・登録不要・印刷してすぐ使える</div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>説明文「抜き出す → 文にする」</h1>
+    <p>読解でつまずくのは、答えが分からないからだけではありません。「本文のどこを見ればいいか」「見つけた言葉をどう文にするか」が見えないからです。このプリントは、その2つを分けて練習します。</p>
+    <div class="points">
+      <div class="point"><b>ヒントあり／なし</b>最初は言葉の候補つき。慣れたらヒントを消して自力で。</div>
+      <div class="point"><b>段階分け</b>やさしい・ふつう・チャレンジの3段階。今の力から始められます。</div>
+      <div class="point"><b>答えつき</b>模範解答だけでなく、どこを見たかまで分かる解説つき。</div>
+    </div>
+  </section>
+
+  <section class="panel controls-panel" aria-label="プリントの設定">
+    <div class="controls">
+      <div>
+        <div class="label">段階を選ぶ</div>
+        <div class="segmented" id="levelSeg">
+          <button type="button" data-level="1" class="active">1 やさしい</button>
+          <button type="button" data-level="2">2 ふつう</button>
+          <button type="button" data-level="3">3 チャレンジ</button>
+        </div>
+      </div>
+      <div>
+        <div class="label">ヒント</div>
+        <div class="toggle-row">
+          <button type="button" class="toggle on" id="hintToggle" aria-pressed="true">ヒントあり</button>
+        </div>
+      </div>
+      <div>
+        <div class="label">答え</div>
+        <div class="toggle-row">
+          <button type="button" class="toggle answer" id="answerToggle" aria-pressed="false">答えを表示</button>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn-ghost" id="nextBtn">別の文章にする</button>
+      <button type="button" class="btn btn-primary" id="printStudentBtn">児童用を印刷</button>
+      <button type="button" class="btn btn-orange" id="printTeacherBtn">答え付きを印刷</button>
+    </div>
+  </section>
+
+  <article class="sheet" id="sheet">
+    <div class="sheet-head">
+      <div>
+        <div class="unit" id="unitLabel">国語・説明文　段階1 やさしい</div>
+        <h2>抜き出す → 文にする</h2>
+      </div>
+      <div class="meta">小学校3〜6年<br>目安 10分</div>
+    </div>
+    <div class="name-line">
+      <div>名前 <span></span></div>
+      <div class="date">月　日 <span></span></div>
+    </div>
+
+    <div class="instruction">文章を読んで、問いに答えましょう。まず答えになる言葉を本文から抜き出し、次に、その言葉を使って答えの文にしましょう。</div>
+
+    <div class="passage" id="passage"></div>
+
+    <section class="question">
+      <span class="q-label">問い</span>
+      <div class="q-text" id="question"></div>
+
+      <div class="step">
+        <h3><em>ステップ1</em>抜き出した言葉を書こう</h3>
+        <div class="hint-box" id="hintBox"></div>
+        <div class="write-line"></div>
+      </div>
+
+      <div class="step">
+        <h3><em>ステップ2</em>答えの文にしよう</h3>
+        <div class="starter" id="starter"></div>
+        <div class="write-box"></div>
+      </div>
+
+      <div class="check">
+        <b>書き終わったら確かめよう</b><br>
+        □ 抜き出した言葉は、本文にある言葉ですか。　□ 問いに合う文になっていますか。　□ 文の終わりに「。」がありますか。
+      </div>
+
+      <div class="answer-box" id="answerBox">
+        <h3>答え・解説（先生・保護者用）</h3>
+        <div>抜き出す言葉：<b id="answerWords"></b></div>
+        <div class="model" id="answerModel"></div>
+        <div id="answerWhy"></div>
+        <div>採点の目安：抜き出した言葉が合っていれば、文の細部は問わないでください。</div>
+      </div>
+    </section>
+  </article>
+
+  <section class="panel roadmap-panel">
+    <div class="label">この先に増やす単元</div>
+    <div class="roadmap">
+      <div class="road now"><b>説明文・読解</b><small>抜き出す→文にする（公開中）</small></div>
+      <div class="road"><b>物語文・読解</b><small>気持ちの変化を、行動と言葉から読む</small></div>
+      <div class="road"><b>主語・述語・修飾語</b><small>文の骨組みを見つける</small></div>
+      <div class="road"><b>漢字・言葉</b><small>漢字テストメーカーとつなげる</small></div>
+    </div>
+  </section>
+
+  <p class="foot">kmtool 国語プリント試作。家庭でも学校でも自由に印刷してお使いください。</p>
+</main>
+
+<script>
+const DATA = {
+  1: [
+    {
+      title:"春の雨",
+      body:["春に降る雨は、植物にとって大切なものです。冬の間、土の中で休んでいた種は、雨の水を吸って芽を出します。","また、雨は土をやわらかくします。やわらかくなった土では、根がのびやすくなります。だから春の雨は、植物が育ち始めるための助けになるのです。"],
+      question:"筆者は、春の雨は植物にとってどんなものだと言っていますか。",
+      hints:["大切なもの","芽を出します","育ち始めるための助け"],
+      starter:"文の形：春の雨は、植物にとって＿＿＿＿＿＿ものです。",
+      words:"大切なもの／植物が育ち始めるための助け",
+      model:"春の雨は、植物にとって大切なもので、育ち始めるための助けになるものです。",
+      why:"最初と最後の文に、筆者の言いたいことが書かれています。理由（芽を出す、根がのびる）ではなく、まとめの言葉を抜き出します。"
+    },
+    {
+      title:"朝ごはんの力",
+      body:["朝ごはんを食べると、体にエネルギーが入ります。エネルギーは、学校で勉強したり、運動したりするための力になります。","また、朝ごはんを食べると、頭も目覚めます。だから朝ごはんは、一日を元気に始めるために大切なのです。"],
+      question:"筆者は、朝ごはんはどんなものだと言っていますか。",
+      hints:["エネルギーが入ります","頭も目覚めます","一日を元気に始めるために大切"],
+      starter:"文の形：朝ごはんは、一日を＿＿＿＿＿＿ために大切です。",
+      words:"一日を元気に始めるために大切",
+      model:"朝ごはんは、一日を元気に始めるために大切なものです。",
+      why:"最後の文がまとめです。「だから」の後ろに筆者の言いたいことが来ることがよくあります。"
+    },
+    {
+      title:"図書室の本",
+      body:["図書室には、物語の本だけではありません。生き物の図鑑や、星の本、料理の本もあります。","調べたいことがあるとき、図書室の本を開くと、知りたいことが見つかります。図書室は、知りたいことを調べる場所なのです。"],
+      question:"筆者は、図書室はどんな場所だと言っていますか。",
+      hints:["物語の本だけではありません","調べたいこと","知りたいことを調べる場所"],
+      starter:"文の形：図書室は、＿＿＿＿＿＿場所です。",
+      words:"知りたいことを調べる場所",
+      model:"図書室は、知りたいことを調べる場所です。",
+      why:"最後の文にまとめがあります。途中の本の種類は、その理由や例です。"
+    }
+  ],
+  2: [
+    {
+      title:"川の水はどこへ行く",
+      body:["山に降った雨は、川となって流れていきます。川の水は、田んぼや畑に引かれ、作物が育つのを助けます。町では、水道の水としても使われます。","やがて川の水は海に流れ込みます。海の水は太陽に温められて水蒸気になり、雲になって、また山に雨を降らせます。","このように、水は姿を変えながら、山と海の間をめぐり続けているのです。"],
+      question:"筆者は、水はどのようにめぐっていると言っていますか。",
+      hints:["姿を変えながら","山と海の間","めぐり続けている"],
+      starter:"文の形：水は、姿を変えながら＿＿＿＿＿＿をめぐり続けています。",
+      words:"姿を変えながら、山と海の間をめぐり続けている",
+      model:"水は、姿を変えながら山と海の間をめぐり続けています。",
+      why:"「このように」で始まる最後の段落がまとめです。途中の田んぼや水道は、めぐりの途中の例です。"
+    },
+    {
+      title:"影の不思議",
+      body:["晴れた日、物に光が当たると影ができます。朝、影は長くのびますが、昼になると短くなります。夕方には、また長くなります。","これは、太陽の高さが変わるからです。太陽が低いときは影が長く、高いときは影が短くなります。","影の長さを見れば、太陽がどのくらい高いところにあるかが分かるのです。"],
+      question:"筆者は、影の長さを見ると何が分かると言っていますか。",
+      hints:["太陽の高さ","低いときは影が長く","どのくらい高いところにあるか"],
+      starter:"文の形：影の長さを見れば、＿＿＿＿＿＿が分かります。",
+      words:"太陽がどのくらい高いところにあるか",
+      model:"影の長さを見れば、太陽がどのくらい高いところにあるかが分かります。",
+      why:"最後の文がまとめです。朝・昼・夕方の様子は、まとめを支える具体例です。"
+    },
+    {
+      title:"道具を使う動物",
+      body:["チンパンジーは、細い枝を使ってシロアリをつり上げて食べます。ラッコは、石で貝を割ります。","動物が道具を使うのは、食べ物を取るためだけではありません。体をかくためや、遊ぶために使うこともあります。","道具を使う姿からは、動物が考えながら暮らしていることが分かります。"],
+      question:"筆者は、動物が道具を使う姿から何が分かると言っていますか。",
+      hints:["食べ物を取るためだけではありません","考えながら暮らしている"],
+      starter:"文の形：動物は、＿＿＿＿＿＿ながら暮らしていることが分かります。",
+      words:"考えながら暮らしている",
+      model:"動物が考えながら暮らしていることが分かります。",
+      why:"最後の文に筆者の考えがあります。チンパンジーやラッコは具体例です。"
+    }
+  ],
+  3: [
+    {
+      title:"くらべるということ",
+      body:["二つのものをくらべるとき、大切なのは、くらべる観点をそろえることです。たとえば、二つの町をくらべるなら、人口なら人口、面積なら面積と、同じ観点で見なければなりません。","観点がばらばらだと、どちらが大きいのか、どちらが多いのかが分からなくなります。反対に観点をそろえれば、違いがはっきり見えてきます。","つまり、くらべるとは、同じ観点で見て、違いをはっきりさせることなのです。"],
+      question:"筆者は、くらべるとはどういうことだと言っていますか。",
+      hints:["観点をそろえる","同じ観点で見て","違いをはっきりさせる"],
+      starter:"文の形：くらべるとは、＿＿＿＿＿＿で見て、＿＿＿＿＿＿をはっきりさせることです。",
+      words:"同じ観点で見て、違いをはっきりさせること",
+      model:"くらべるとは、同じ観点で見て、違いをはっきりさせることです。",
+      why:"「つまり」で始まる最後の文が結論です。町の例は、結論を分かりやすくするための具体例です。"
+    },
+    {
+      title:"記録することの意味",
+      body:["観察したことを記録しておくと、後で見直すことができます。人の記憶はあいまいになりやすく、日にちがたつと、見たはずのことも忘れてしまいます。","記録があれば、前の様子と今の様子をくらべることができます。少しずつの変化にも気づけるようになります。","記録とは、忘れるためではなく、変化に気づくために残すものなのです。"],
+      question:"筆者は、記録とは何のために残すものだと言っていますか。",
+      hints:["後で見直す","前の様子と今の様子をくらべる","変化に気づくため"],
+      starter:"文の形：記録とは、＿＿＿＿＿＿ために残すものです。",
+      words:"変化に気づくため",
+      model:"記録とは、変化に気づくために残すものです。",
+      why:"最後の文が結論です。「ではなく、〜ため」という形に筆者の主張が出ています。"
+    },
+    {
+      title:"問いを持つ力",
+      body:["調べ学習で大切なのは、答えを早く見つけることだけではありません。まず、自分が何を知りたいのかをはっきりさせることが必要です。","問いがはっきりしていれば、どの本を開けばよいか、誰に聞けばよいかが見えてきます。反対に問いがあいまいだと、集めた情報がばらばらになってしまいます。","よい調べ学習は、よい問いを持つことから始まるのです。"],
+      question:"筆者は、よい調べ学習は何から始まると言っていますか。",
+      hints:["何を知りたいのかをはっきりさせる","問いがはっきりしていれば","よい問いを持つこと"],
+      starter:"文の形：よい調べ学習は、＿＿＿＿＿＿ことから始まります。",
+      words:"よい問いを持つこと",
+      model:"よい調べ学習は、よい問いを持つことから始まります。",
+      why:"最後の文が結論です。途中の本や聞く相手の話は、理由です。"
+    }
+  ]
+};
+
+const LEVEL_NAMES = {1:"段階1 やさしい",2:"段階2 ふつう",3:"段階3 チャレンジ"};
+let level = 1;
+let index = 0;
+let hintOn = true;
+let answerOn = false;
+
+const $ = id => document.getElementById(id);
+
+function current(){ return DATA[level][index % DATA[level].length]; }
+
+function render(){
+  const d = current();
+  $("unitLabel").textContent = "国語・説明文　" + LEVEL_NAMES[level];
+  $("passage").innerHTML = '<p class="title">「' + d.title + '」</p>' + d.body.map(p => "<p>" + p + "</p>").join("");
+  $("question").textContent = d.question;
+  $("starter").textContent = hintOn ? d.starter : "";
+  $("hintBox").style.display = hintOn ? "block" : "none";
+  $("hintBox").innerHTML = "<b>ヒント：</b>答えの言葉は、このあたりにあります。見つけたら線を引いてみよう。" +
+    '<div class="chips">' + d.hints.map(h => '<span class="chip">' + h + "</span>").join("") + "</div>";
+  $("answerWords").textContent = d.words;
+  $("answerModel").textContent = d.model;
+  $("answerWhy").textContent = d.why;
+  $("answerBox").classList.toggle("show", answerOn);
+  $("hintToggle").classList.toggle("on", hintOn);
+  $("hintToggle").textContent = hintOn ? "ヒントあり" : "ヒントなし";
+  $("hintToggle").setAttribute("aria-pressed", String(hintOn));
+  $("answerToggle").classList.toggle("on", answerOn);
+  $("answerToggle").textContent = answerOn ? "答えを表示中" : "答えを表示";
+  $("answerToggle").setAttribute("aria-pressed", String(answerOn));
+  document.querySelectorAll("#levelSeg button").forEach(b => {
+    b.classList.toggle("active", Number(b.dataset.level) === level);
+  });
+}
+
+document.querySelectorAll("#levelSeg button").forEach(b => {
+  b.addEventListener("click", () => { level = Number(b.dataset.level); index = 0; render(); });
+});
+$("hintToggle").addEventListener("click", () => { hintOn = !hintOn; render(); });
+$("answerToggle").addEventListener("click", () => { answerOn = !answerOn; render(); });
+$("nextBtn").addEventListener("click", () => { index += 1; render(); });
+$("printStudentBtn").addEventListener("click", () => {
+  const prev = answerOn; answerOn = false; render(); window.print();
+  answerOn = prev; render();
+});
+$("printTeacherBtn").addEventListener("click", () => {
+  const prev = answerOn; answerOn = true; render(); window.print();
+  answerOn = prev; render();
+});
+render();
+</script>
+</body>
+</html>
