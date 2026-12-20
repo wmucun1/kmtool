@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ふっくらフクロウ先生の 算数サポートノート</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background-color: #fdfbf7;
+            background-image:
+                linear-gradient(to right, rgba(148, 163, 184, 0.15) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(148, 163, 184, 0.15) 1px, transparent 1px);
+            background-size: 24px 24px;
+            color: #334155;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .active-cell {
+            outline: 3.5px solid #f59e0b !important;
+            background-color: #fef3c7 !important;
+            transform: scale(1.05);
+            z-index: 20;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+        .carry-target-pulse {
+            outline: 3px solid #f97316 !important;
+            background-color: #ffedd5 !important;
+            animation: carryPulse 1.1s infinite ease-in-out;
+            z-index: 25;
+        }
+        @keyframes carryPulse {
+            0%, 100% { transform: scale(1.04); box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.55); }
+            50% { transform: scale(1.14); box-shadow: 0 0 0 8px rgba(249, 115, 22, 0); }
+        }
+        .source-highlight {
+            background-color: #fef9c3 !important;
+            outline: 2.5px solid #eab308 !important;
+        }
+        .div-pair-highlight {
+            background-color: #dcfce7 !important;
+            outline: 3px solid #10b981 !important;
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25);
+            z-index: 22;
+        }
+        .slashed-digit { position: relative; color: #94a3b8 !important; }
+        .slashed-digit::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 10%; width: 80%; height: 3.5px;
+            background-color: #ef4444;
+            transform: rotate(-32deg);
+            border-radius: 99px;
+            pointer-events: none;
+        }
+        @keyframes floatOwl {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .owl-float { animation: floatOwl 3s ease-in-out infinite; }
+        @keyframes popHanamaru {
+            0% { transform: scale(0.3) rotate(-20deg); opacity: 0; }
+            70% { transform: scale(1.12) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .hanamaru-pop { animation: popHanamaru 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg) scale(0.8); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            z-index: 9999;
+            pointer-events: none;
+            animation: confettiFall linear forwards;
+        }
+        @keyframes stampBurst {
+            0% { transform: scale(2.4) rotate(-18deg); opacity: 0; }
+            55% { transform: scale(0.92) rotate(4deg); opacity: 1; }
+            75% { transform: scale(1.06) rotate(-2deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .stamp-burst { animation: stampBurst 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-3 px-2 sm:px-4">
+
+    <div class="w-full max-w-5xl bg-white/95 backdrop-blur rounded-3xl shadow-xl border-2 border-amber-200/80 overflow-hidden">
+        <!-- ヘッダー -->
+        <header class="bg-gradient-to-r from-amber-500 via-orange-400 to-amber-500 text-white px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-white/20 p-2 rounded-2xl backdrop-blur-sm text-2xl">🦉</div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black tracking-wide leading-tight">ふっくらフクロウ先生の 算数サポートノート</h1>
+                    <p class="text-[11px] sm:text-xs text-amber-100 font-bold">筆算・大きな数・図形・単位 まるごとサポート</p>
+                </div>
+            </div>
+            <!-- 学習領域切替タブ -->
+            <div class="flex flex-wrap gap-1.5 bg-black/15 p-1 rounded-2xl">
+                <button id="modeTabHissan" onclick="switchAppMode('hissan')" class="px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm bg-white text-amber-700 shadow transition">🧮 筆算ノート</button>
+                <button id="modeTabBigNum" onclick="switchAppMode('bignum')" class="px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm text-white hover:bg-white/20 transition">🔢 大きな数・がい数</button>
+                <button id="modeTabGeometry" onclick="switchAppMode('geometry')" class="px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm text-white hover:bg-white/20 transition">📐 図形・面積・角度</button>
+                <button id="modeTabUnits" onclick="switchAppMode('units')" class="px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm text-white hover:bg-white/20 transition">📏 単位のへんしん</button>
+            </div>
+        </header>
+
+        <!-- フクロウ先生のアドバイス欄 -->
+        <div class="bg-amber-50/95 border-b-2 border-amber-200/80 px-4 py-3 sm:px-6 flex items-start gap-3">
+            <div class="owl-float shrink-0 w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-amber-100 border-2 border-amber-300 flex items-center justify-center shadow-sm">
+                <svg viewBox="0 0 100 100" class="w-11 h-11">
+                    <ellipse cx="50" cy="56" rx="34" ry="36" fill="#92400e"/>
+                    <ellipse cx="50" cy="64" rx="23" ry="22" fill="#fef3c7"/>
+                    <circle cx="37" cy="44" r="11" fill="#ffffff"/>
+                    <circle cx="63" cy="44" r="11" fill="#ffffff"/>
+                    <circle cx="38" cy="44" r="5.5" fill="#1e293b"/>
+                    <circle cx="62" cy="44" r="5.5" fill="#1e293b"/>
+                    <polygon points="45,51 55,51 50,60" fill="#f59e0b"/>
+                    <path d="M22,28 L35,34 L28,22 Z" fill="#78350f"/>
+                    <path d="M78,28 L65,34 L72,22 Z" fill="#78350f"/>
+                </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <span class="text-xs font-black text-amber-800 bg-amber-200/80 px-2.5 py-0.5 rounded-full">フクロウ先生のやさしいナビ</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="showStepHint()" class="px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs shadow-sm transition active:scale-95">💡 ヒントをみる (<span id="hintStepBadge">0</span>/3)</button>
+                        <button onclick="generateNewProblem()" class="px-3 py-1 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-black text-xs shadow-sm transition active:scale-95">🔄 新しい問題</button>
+                    </div>
+                </div>
+                <div id="owlSpeech" class="text-sm sm:text-base font-bold text-slate-700 leading-relaxed">
+                    こんにちは！右の<strong>一の位</strong>から、たて1列ずつゆっくり計算していこうね。
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 1. 筆算ノートモード（以前の充実仕様を完全復元） ==================== -->
+        <div id="viewHissan" class="p-3 sm:p-5 space-y-4">
+            <!-- 学年タブ -->
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" id="gradeTabs"></div>
+
+            <!-- 単元セレクター＆便利な補助スイッチ -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+                <div class="flex items-center gap-2 flex-1 min-w-[220px]">
+                    <label class="text-xs font-black text-slate-500 shrink-0">単元：</label>
+                    <select id="unitSelect" onchange="selectUnit(this.value)" class="w-full bg-white border-2 border-slate-200 rounded-xl px-3 py-1.5 text-sm font-bold text-slate-700 focus:outline-none focus:border-amber-400"></select>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button id="guideToggleBtn" onclick="toggleCarryGuide()" class="px-3 py-1.5 rounded-xl text-xs font-black bg-amber-100 text-amber-800 border-2 border-amber-300 transition">💡 くり上がりガイド：ON</button>
+                    <button id="padZeroBtn" onclick="togglePadZero()" class="hidden px-3 py-1.5 rounded-xl text-xs font-black bg-sky-100 text-sky-800 border-2 border-sky-300 transition">0を補ってそろえる</button>
+                    <button onclick="openCustomModal()" class="px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-50 text-emerald-700 border-2 border-emerald-200 hover:bg-emerald-100 transition">✏️ 自分の問題</button>
+                </div>
+            </div>
+
+            <!-- 筆算エリア ＋ テンキー -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <!-- 筆算ノート盤面 -->
+                <div class="lg:col-span-8 bg-white rounded-3xl border-2 border-slate-200 p-3 sm:p-5 shadow-inner overflow-x-auto relative">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100">
+                        <div id="problemBanner" class="text-base sm:text-lg font-black text-slate-800 bg-amber-50 border border-amber-200 px-3.5 py-1 rounded-xl"></div>
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500">
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>一の位</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>十の位</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>百の位</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>千の位</span>
+                        </div>
+                    </div>
+
+                    <!-- 操作ミニガイド -->
+                    <div id="boardMiniTip" class="text-center text-xs font-bold text-slate-500 mb-2"></div>
+
+                    <!-- 筆算グリッド描画領域 -->
+                    <div id="hissanBoard" class="flex flex-col items-center justify-center min-h-[280px] py-2"></div>
+
+                    <!-- 花丸＆診断メッセージ -->
+                    <div id="resultFeedback" class="hidden mt-3 p-3.5 rounded-2xl text-sm font-black text-center"></div>
+                </div>
+
+                <!-- テンキー＆操作パネル -->
+                <div class="lg:col-span-4 bg-slate-50 rounded-3xl border-2 border-slate-200 p-3.5 space-y-3">
+                    <div class="flex items-center justify-between px-1">
+                        <span class="text-xs font-black text-slate-500">数字ボタン</span>
+                        <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 cursor-pointer">
+                            <input type="checkbox" id="autoMoveCheck" checked class="accent-amber-500 w-4 h-4">
+                            入力後自動で左へ移動
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="inputDigit('7')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">7</button>
+                        <button onclick="inputDigit('8')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">8</button>
+                        <button onclick="inputDigit('9')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">9</button>
+                        <button onclick="inputDigit('4')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">4</button>
+                        <button onclick="inputDigit('5')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">5</button>
+                        <button onclick="inputDigit('6')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">6</button>
+                        <button onclick="inputDigit('1')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">1</button>
+                        <button onclick="inputDigit('2')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">2</button>
+                        <button onclick="inputDigit('3')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">3</button>
+                        <button onclick="inputDigit('0')" class="py-3 bg-white hover:bg-amber-50 active:scale-95 rounded-2xl border-2 border-slate-200 text-xl font-black text-slate-700 shadow-sm">0</button>
+                        <button onclick="toggleDecimalAtActive()" class="py-3 bg-rose-50 hover:bg-rose-100 active:scale-95 rounded-2xl border-2 border-rose-200 text-xl font-black text-rose-600 shadow-sm">.</button>
+                        <button onclick="clearActiveCell()" class="py-3 bg-slate-200 hover:bg-slate-300 active:scale-95 rounded-2xl text-sm font-black text-slate-700 shadow-sm">⌫ けす</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button onclick="resetBoardInputs()" class="py-2.5 bg-white hover:bg-slate-100 border-2 border-slate-300 rounded-2xl text-xs font-black text-slate-600">やり直す</button>
+                        <button onclick="checkHissanAnswer()" class="py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white rounded-2xl text-sm font-black shadow-md active:scale-95">⭕ 答え合わせ！</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 2. 大きな数・がい数ラボ ==================== -->
+        <div id="viewBigNum" class="hidden p-4 sm:p-6 space-y-5">
+            <div class="flex flex-wrap gap-2">
+                <button onclick="selectBigNumTopic('round')" id="bnTab_round" class="px-4 py-2 rounded-2xl font-black text-xs sm:text-sm bg-amber-500 text-white shadow">🔍 四捨五入・がい数</button>
+                <button onclick="selectBigNumTopic('place')" id="bnTab_place" class="px-4 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">🏛️ 億・兆の部屋分け</button>
+                <button onclick="selectBigNumTopic('range')" id="bnTab_range" class="px-4 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">📏 がい数の範囲（以上・未満）</button>
+            </div>
+
+            <div class="bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
+                <div id="bnQuestionBox" class="text-base sm:text-xl font-black text-slate-800 bg-amber-50/70 border-2 border-amber-200 rounded-2xl p-4"></div>
+                <div id="bnVisualBoard" class="overflow-x-auto py-3"></div>
+
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <input id="bnAnswerInput" type="text" placeholder="こたえを入力（例：45000）" class="w-64 text-center text-xl font-black border-2 border-slate-300 focus:border-amber-500 rounded-2xl px-4 py-2.5 outline-none">
+                    <button onclick="checkBigNumAnswer()" class="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-black rounded-2xl shadow-md active:scale-95">⭕ 答え合わせ</button>
+                </div>
+                <div id="bnFeedback" class="hidden p-3 rounded-2xl text-center font-black text-sm"></div>
+            </div>
+        </div>
+
+        <!-- ==================== 3. 図形・面積・角度スタジオ ==================== -->
+        <div id="viewGeometry" class="hidden p-4 sm:p-6 space-y-5">
+            <div class="flex flex-wrap gap-2">
+                <button onclick="selectGeoTopic('triangle')" id="geoTab_triangle" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-amber-500 text-white shadow">🔺 三角形の面積</button>
+                <button onclick="selectGeoTopic('parallelogram')" id="geoTab_parallelogram" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">▱ 平行四辺形の面積</button>
+                <button onclick="selectGeoTopic('trapezoid')" id="geoTab_trapezoid" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">⏢ 台形の面積</button>
+                <button onclick="selectGeoTopic('rhombus')" id="geoTab_rhombus" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">💠 ひし形の面積</button>
+                <button onclick="selectGeoTopic('angle')" id="geoTab_angle" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">📐 三角形・四角形の角度</button>
+            </div>
+
+            <div class="bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div id="geoQuestionText" class="text-base sm:text-lg font-black text-slate-800"></div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="toggleGeoFormula()" id="geoFormulaBtn" class="px-3.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border-2 border-indigo-200 font-black text-xs hover:bg-indigo-100">📖 公式をみる</button>
+                        <button onclick="toggleGeoTransform()" id="geoTransformBtn" class="px-3.5 py-1.5 rounded-xl bg-amber-100 text-amber-800 border-2 border-amber-300 font-black text-xs hover:bg-amber-200">✨ 図形を変身させて理由を見る</button>
+                    </div>
+                </div>
+
+                <!-- 公式カード -->
+                <div id="geoFormulaCard" class="hidden bg-indigo-50/90 border-2 border-indigo-200 rounded-2xl p-3.5 text-center">
+                    <div class="text-xs font-black text-indigo-500 mb-1">💡 この図形の公式</div>
+                    <div id="geoFormulaText" class="text-base sm:text-lg font-black text-indigo-900"></div>
+                </div>
+
+                <!-- SVG図形キャンバス -->
+                <div class="flex justify-center bg-slate-50 rounded-2xl border border-slate-200 p-4">
+                    <svg id="geoSvgCanvas" viewBox="0 0 420 220" class="w-full max-w-md h-52"></svg>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <input id="geoAnswerInput" type="number" step="any" placeholder="数字を入力" class="w-44 text-center text-xl font-black border-2 border-slate-300 focus:border-amber-500 rounded-2xl px-4 py-2 outline-none">
+                    <span id="geoUnitLabel" class="text-lg font-black text-slate-600">㎠</span>
+                    <button onclick="checkGeoAnswer()" class="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-black rounded-2xl shadow-md active:scale-95">⭕ 答え合わせ</button>
+                </div>
+                <div id="geoFeedback" class="hidden p-3 rounded-2xl text-center font-black text-sm"></div>
+            </div>
+        </div>
+
+        <!-- ==================== 4. 単位のへんしんスタジオ ==================== -->
+        <div id="viewUnits" class="hidden p-4 sm:p-6 space-y-5">
+            <div class="flex flex-wrap gap-2">
+                <button onclick="selectUnitTopic('length')" id="uTab_length" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-amber-500 text-white shadow">📏 長さ (mm・cm・m・km)</button>
+                <button onclick="selectUnitTopic('volume')" id="uTab_volume" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">🥛 かさ (mL・dL・L)</button>
+                <button onclick="selectUnitTopic('weight')" id="uTab_weight" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">⚖️ 重さ (g・kg・t)</button>
+                <button onclick="selectUnitTopic('areaVol')" id="uTab_areaVol" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">🗺️ 広さ・体積</button>
+                <button onclick="selectUnitTopic('time')" id="uTab_time" class="px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200">⏰ 時間 (秒・分・時間)</button>
+            </div>
+
+            <div class="bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-black text-slate-500">単位の関係をチェックしながら解こう！</span>
+                    <button onclick="toggleUnitTable()" class="px-3.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border-2 border-sky-200 font-black text-xs hover:bg-sky-100">🪄 単位へんしん表をみる</button>
+                </div>
+
+                <div id="unitRuleCard" class="hidden bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5 text-sm font-bold text-sky-900"></div>
+
+                <div class="bg-amber-50/70 border-2 border-amber-200 rounded-2xl p-5 text-center space-y-3">
+                    <div id="unitQuestionPrompt" class="text-xl sm:text-2xl font-black text-slate-800"></div>
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <input id="unitAnswerInput" type="number" step="any" placeholder="数字" class="w-44 text-center text-2xl font-black bg-white border-2 border-amber-400 rounded-2xl px-4 py-2 outline-none">
+                        <span id="unitTargetSuffix" class="text-xl font-black text-amber-800"></span>
+                    </div>
+                    <button onclick="checkUnitAnswer()" class="px-7 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-black rounded-2xl shadow-md active:scale-95">⭕ 答え合わせ</button>
+                </div>
+                <div id="unitFeedback" class="hidden p-3 rounded-2xl text-center font-black text-sm"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自由入力モーダル -->
+    <div id="customModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl border-2 border-amber-200">
+            <h3 class="text-lg font-black text-slate-800">✏️ 自分の問題を筆算にする</h3>
+            <div class="grid grid-cols-3 gap-2 items-center">
+                <input id="customNumA" type="number" step="any" value="348" class="border-2 border-slate-300 rounded-xl p-2 text-center font-black text-lg">
+                <select id="customOp" class="border-2 border-slate-300 rounded-xl p-2 text-center font-black text-lg bg-amber-50">
+                    <option value="+">＋</option>
+                    <option value="-">－</option>
+                    <option value="*">×</option>
+                    <option value="/">÷</option>
+                </select>
+                <input id="customNumB" type="number" step="any" value="26" class="border-2 border-slate-300 rounded-xl p-2 text-center font-black text-lg">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeCustomModal()" class="px-4 py-2 rounded-xl bg-slate-100 font-black text-sm text-slate-600">やめる</button>
+                <button onclick="applyCustomProblem()" class="px-5 py-2 rounded-xl bg-amber-500 text-white font-black text-sm shadow">この問題を作る</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 正解お祝いオーバーレイ（花丸スタンプ＆キラキラ演出） -->
+    <div id="celebrationOverlay" onclick="hideCelebration()" class="hidden fixed inset-0 z-50 pointer-events-none flex items-center justify-center">
+        <div class="stamp-burst bg-white/95 backdrop-blur-xs border-4 border-rose-400 rounded-3xl px-7 py-5 shadow-2xl flex flex-col items-center gap-1.5">
+            <svg viewBox="0 0 120 120" class="w-24 h-24 text-rose-500">
+                <circle cx="60" cy="60" r="34" fill="none" stroke="currentColor" stroke-width="6"/>
+                <circle cx="60" cy="60" r="24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-dasharray="6,4"/>
+                <path d="M60,12 C68,2 82,12 74,24 C88,20 96,36 82,42 C96,48 92,66 78,64 C88,76 74,90 64,78 C66,94 48,96 48,80 C38,94 22,82 32,70 C18,72 14,54 28,48 C14,42 22,26 36,30 C28,18 42,6 52,18 Z" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/>
+                <text x="60" y="66" text-anchor="middle" font-size="18" font-weight="900" fill="currentColor">よくできた</text>
+            </svg>
+            <div class="text-xl sm:text-2xl font-black text-rose-600 tracking-wider">🎉 だいせいかい！ 🎉</div>
+            <div id="celebrationSubText" class="text-xs sm:text-sm font-bold text-slate-600">ばっちり とけたね！</div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 学習指導要領カリキュラム定義（1年〜6年）
+        // ==========================================
+        const CURRICULUM = {
+            1: {
+                label: '1年生',
+                units: [
+                    { id: 'g1_add', name: '1年：2けた＋1けたの 筆算じゅんび', gen: () => ({ a: randInt(12, 48), b: randInt(1, 9), op: '+' }) },
+                    { id: 'g1_sub', name: '1年：2けた－1けたの 筆算じゅんび', gen: () => ({ a: randInt(25, 69), b: randInt(2, 8), op: '-' }) }
+                ]
+            },
+            2: {
+                label: '2年生',
+                units: [
+                    { id: 'g2_add2', name: '2年：2けた＋2けた（くり上がりあり）', gen: () => ({ a: randInt(26, 68), b: randInt(15, 49), op: '+' }) },
+                    { id: 'g2_sub2', name: '2年：2けた－2けた（くり下がりあり）', gen: () => { let a = randInt(41, 83); let b = randInt(14, 38); if (a % 10 >= b % 10) a = Math.floor(a / 10) * 10 + 2; return { a, b, op: '-' }; } },
+                    { id: 'g2_sub0', name: '2年：十の位が0のひき算（波及くり下がり）', gen: () => ({ a: randInt(2, 6) * 100 + randInt(1, 5), b: randInt(125, 189), op: '-' }) }
+                ]
+            },
+            3: {
+                label: '3年生',
+                units: [
+                    { id: 'g3_add3', name: '3年：3けた＋3けたの筆算', gen: () => ({ a: randInt(245, 689), b: randInt(156, 495), op: '+' }) },
+                    { id: 'g3_sub3', name: '3年：3けた－3けたの筆算', gen: () => ({ a: randInt(512, 924), b: randInt(168, 459), op: '-' }) },
+                    { id: 'g3_mul21', name: '3年：2けた×1けたのかけ算', gen: () => ({ a: randInt(24, 78), b: randInt(3, 8), op: '*' }) },
+                    { id: 'g3_mul32', name: '3年：3けた×2けたのかけ算', gen: () => ({ a: randInt(124, 348), b: randInt(14, 36), op: '*' }) },
+                    { id: 'g3_dec_add', name: '3年：小数のたし算・ひき算（小数第一位）', gen: () => ({ a: (randInt(24, 68) / 10), b: (randInt(13, 39) / 10), op: Math.random() < 0.5 ? '+' : '-' }) }
+                ]
+            },
+            4: {
+                label: '4年生',
+                units: [
+                    { id: 'g4_div21', name: '4年：2けた÷1けたのわり算', gen: () => ({ a: randInt(54, 95), b: randInt(3, 7), op: '/' }) },
+                    { id: 'g4_div31', name: '4年：3けた÷1けたのわり算', gen: () => ({ a: randInt(234, 685), b: randInt(3, 8), op: '/' }) },
+                    { id: 'g4_div32', name: '4年：3けた÷2けたのわり算', gen: () => ({ a: randInt(168, 485), b: randInt(14, 32), op: '/' }) },
+                    { id: 'g4_dec_add2', name: '4年：けた数のちがう小数の加減', gen: () => ({ a: +(randInt(345, 785) / 100).toFixed(2), b: +(randInt(14, 48) / 10).toFixed(1), op: '+' }) },
+                    { id: 'g4_dec_mul', name: '4年：小数×整数のかけ算', gen: () => ({ a: +(randInt(14, 48) / 10).toFixed(1), b: randInt(4, 16), op: '*' }) }
+                ]
+            },
+            5: {
+                label: '5年生',
+                units: [
+                    { id: 'g5_dec_mul', name: '5年：小数×小数のかけ算', gen: () => ({ a: +(randInt(16, 45) / 10).toFixed(1), b: +(randInt(12, 34) / 10).toFixed(1), op: '*' }) },
+                    { id: 'g5_dec_div', name: '5年：小数÷整数のわり算', gen: () => ({ a: +(randInt(72, 168) / 10).toFixed(1), b: randInt(3, 6), op: '/' }) }
+                ]
+            },
+            6: {
+                label: '6年・総復習',
+                units: [
+                    { id: 'g6_mix', name: '6年：全学年ミックス総合チャレンジ', gen: () => {
+                        const pool = [
+                            () => ({ a: randInt(234, 567), b: randInt(23, 48), op: '*' }),
+                            () => ({ a: randInt(312, 745), b: randInt(16, 34), op: '/' }),
+                            () => ({ a: 502, b: randInt(148, 289), op: '-' })
+                        ];
+                        return pool[randInt(0, pool.length - 1)]();
+                    }}
+                ]
+            }
+        };
+
+        // ==========================================
+        // 2. アプリ全体状態
+        // ==========================================
+        let appMode = 'hissan';
+        let currentGrade = 3;
+        let currentUnitId = 'g3_mul32';
+        let problem = { a: 234, b: 16, op: '*' };
+        let userCells = {};
+        let userSlashes = {};
+        let userDivPairs = {};
+        let activeCellId = null;
+        let showCarryGuide = true;
+        let padZeroMode = false;
+        let hintStep = 0;
+
+        const PLACE_COLORS = [
+            { name: '一の位', bg: 'bg-blue-50', border: 'border-blue-300', text: 'text-blue-700', colTint: 'bg-blue-50/35' },
+            { name: '十の位', bg: 'bg-emerald-50', border: 'border-emerald-300', text: 'text-emerald-700', colTint: 'bg-emerald-50/35' },
+            { name: '百の位', bg: 'bg-orange-50', border: 'border-orange-300', text: 'text-orange-700', colTint: 'bg-orange-50/35' },
+            { name: '千の位', bg: 'bg-purple-50', border: 'border-purple-300', text: 'text-purple-700', colTint: 'bg-purple-50/35' },
+            { name: '万の位', bg: 'bg-pink-50', border: 'border-pink-300', text: 'text-pink-700', colTint: 'bg-pink-50/35' }
+        ];
+
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function setOwlSpeech(html) {
+            document.getElementById('owlSpeech').innerHTML = html;
+        }
+
+        // 正解お祝いエフェクト（紙吹雪＋花丸スタンプ＋やさしいチャイム音）
+        let celebrationTimer = null;
+        function triggerCelebration(subText = 'ばっちり とけたね！') {
+            const overlay = document.getElementById('celebrationOverlay');
+            document.getElementById('celebrationSubText').textContent = subText;
+            overlay.classList.remove('hidden');
+            if (celebrationTimer) clearTimeout(celebrationTimer);
+            celebrationTimer = setTimeout(() => overlay.classList.add('hidden'), 1800);
+
+            // カラフル紙吹雪を生成
+            const colors = ['#f59e0b', '#10b981', '#3b82f6', '#f43f5e', '#a855f7', '#eab308'];
+            for (let i = 0; i < 42; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece rounded-sm';
+                const size = randInt(8, 14);
+                piece.style.width = size + 'px';
+                piece.style.height = (size * 0.65) + 'px';
+                piece.style.left = randInt(2, 98) + 'vw';
+                piece.style.backgroundColor = colors[i % colors.length];
+                piece.style.animationDuration = (Math.random() * 1.1 + 1.2) + 's';
+                piece.style.animationDelay = (Math.random() * 0.25) + 's';
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 2600);
+            }
+
+            // Web Audio APIでやさしいピンポン・ファンファーレ音（外部ファイル不要）
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    const ctx = new AudioCtx();
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.value = freq;
+                        const start = ctx.currentTime + idx * 0.09;
+                        gain.gain.setValueAtTime(0.12, start);
+                        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(start);
+                        osc.stop(start + 0.36);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function hideCelebration() {
+            document.getElementById('celebrationOverlay').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 3. モード切替
+        // ==========================================
+        function switchAppMode(mode) {
+            appMode = mode;
+            hintStep = 0;
+            document.getElementById('hintStepBadge').textContent = '0';
+
+            const tabs = {
+                hissan: ['modeTabHissan', 'viewHissan'],
+                bignum: ['modeTabBigNum', 'viewBigNum'],
+                geometry: ['modeTabGeometry', 'viewGeometry'],
+                units: ['modeTabUnits', 'viewUnits']
+            };
+            Object.entries(tabs).forEach(([k, [btnId, viewId]]) => {
+                const btn = document.getElementById(btnId);
+                const view = document.getElementById(viewId);
+                if (k === mode) {
+                    btn.className = 'px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm bg-white text-amber-700 shadow transition';
+                    view.classList.remove('hidden');
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm text-white hover:bg-white/20 transition';
+                    view.classList.add('hidden');
+                }
+            });
+
+            if (mode === 'hissan') renderHissanBoard();
+            if (mode === 'bignum') renderBigNumProblem();
+            if (mode === 'geometry') renderGeoProblem();
+            if (mode === 'units') renderUnitProblem();
+        }
+
+        // ==========================================
+        // 4. 筆算ボード描画＆ロジック（充実版）
+        // ==========================================
+        function initGradeTabs() {
+            const container = document.getElementById('gradeTabs');
+            container.innerHTML = Object.entries(CURRICULUM).map(([g, info]) => `
+                <button onclick="selectGrade(${g})" id="gradeBtn_${g}"
+                    class="px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-black shrink-0 transition ${Number(g) === currentGrade ? 'bg-amber-500 text-white shadow' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                    ${info.label}
+                </button>
+            `).join('');
+            populateUnitSelect();
+        }
+
+        function selectGrade(g) {
+            currentGrade = Number(g);
+            initGradeTabs();
+            const firstUnit = CURRICULUM[currentGrade].units[0];
+            selectUnit(firstUnit.id);
+        }
+
+        function populateUnitSelect() {
+            const sel = document.getElementById('unitSelect');
+            sel.innerHTML = CURRICULUM[currentGrade].units.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+            sel.value = currentUnitId;
+        }
+
+        function selectUnit(unitId) {
+            currentUnitId = unitId;
+            document.getElementById('unitSelect').value = unitId;
+            generateNewProblem();
+        }
+
+        function generateNewProblem() {
+            hintStep = 0;
+            padZeroMode = false;
+            document.getElementById('hintStepBadge').textContent = '0';
+            if (appMode === 'hissan') {
+                const unit = CURRICULUM[currentGrade].units.find(u => u.id === currentUnitId) || CURRICULUM[currentGrade].units[0];
+                problem = unit.gen();
+                if (problem.op === '-' && problem.a < problem.b) {
+                    [problem.a, problem.b] = [problem.b, problem.a];
+                }
+                resetBoardInputs();
+            } else if (appMode === 'bignum') {
+                generateBigNumProblem();
+            } else if (appMode === 'geometry') {
+                generateGeoProblem();
+            } else if (appMode === 'units') {
+                generateUnitProblem();
+            }
+        }
+
+        function resetBoardInputs() {
+            userCells = {};
+            userSlashes = {};
+            userDivPairs = {};
+            activeCellId = null;
+            document.getElementById('resultFeedback').classList.add('hidden');
+            renderHissanBoard();
+            // 最初の入力マスに自動フォーカス
+            focusInitialCell();
+        }
+
+        function focusInitialCell() {
+            if (problem.op === '+' || problem.op === '-') {
+                const ansCells = document.querySelectorAll('[id^="cell_ans_"]');
+                if (ansCells.length > 0) selectCell(ansCells[ansCells.length - 1].id.replace('cell_', ''));
+            } else if (problem.op === '*') {
+                const firstRow = document.querySelectorAll('[id^="cell_mp1_"], [id^="cell_ans_"]');
+                if (firstRow.length > 0) selectCell(firstRow[firstRow.length - 1].id.replace('cell_', ''));
+            } else if (problem.op === '/') {
+                const qCells = document.querySelectorAll('[id^="cell_q_"]');
+                if (qCells.length > 0) selectCell(qCells[0].id.replace('cell_', ''));
+            }
+        }
+
+        function toggleCarryGuide() {
+            showCarryGuide = !showCarryGuide;
+            const btn = document.getElementById('guideToggleBtn');
+            btn.textContent = showCarryGuide ? '💡 くり上がりガイド：ON' : '💡 くり上がりガイド：OFF';
+            btn.className = showCarryGuide
+                ? 'px-3 py-1.5 rounded-xl text-xs font-black bg-amber-100 text-amber-800 border-2 border-amber-300 transition'
+                : 'px-3 py-1.5 rounded-xl text-xs font-black bg-slate-100 text-slate-500 border-2 border-slate-200 transition';
+            updateCarryVisualGuide();
+        }
+
+        function togglePadZero() {
+            padZeroMode = !padZeroMode;
+            renderHissanBoard();
+        }
+
+        function renderHissanBoard() {
+            const opLabel = { '+': '＋', '-': '－', '*': '×', '/': '÷' }[problem.op];
+            document.getElementById('problemBanner').textContent = `問題： ${problem.a} ${opLabel} ${problem.b}`;
+
+            // 小数桁数違いのとき「0を補う」ボタンを表示
+            const strA = String(problem.a);
+            const strB = String(problem.b);
+            const decA = strA.includes('.') ? strA.split('.')[1].length : 0;
+            const decB = strB.includes('.') ? strB.split('.')[1].length : 0;
+            const padBtn = document.getElementById('padZeroBtn');
+            if ((problem.op === '+' || problem.op === '-') && decA !== decB) {
+                padBtn.classList.remove('hidden');
+                padBtn.textContent = padZeroMode ? '✅ 0でそろえ中' : '0を補ってそろえる';
+            } else {
+                padBtn.classList.add('hidden');
+            }
+
+            // 操作ミニガイド
+            const tipEl = document.getElementById('boardMiniTip');
+            if (problem.op === '+') {
+                tipEl.innerHTML = '💡 くり上がりは <strong>横線のすぐ上のオレンジポケット</strong> に入れよう！';
+            } else if (problem.op === '-') {
+                tipEl.innerHTML = '💡 引けないときは <strong>上の数字をタップ</strong> すると斜線（／）と「1へる・+10」が自動で出るよ！';
+            } else if (problem.op === '*') {
+                tipEl.innerHTML = '💡 ①のくり上がりはオレンジ、②のくり上がりは緑、たし算のくり上がりは紫のポケットへ！';
+            } else {
+                tipEl.innerHTML = '💡 「かける」マスを押すと <strong>どことどこをかけるか緑の「×」ペア</strong> が光るよ！';
+            }
+
+            const board = document.getElementById('hissanBoard');
+            if (problem.op === '+' || problem.op === '-') {
+                board.innerHTML = renderAddSubGrid();
+            } else if (problem.op === '*') {
+                board.innerHTML = renderMulGrid();
+            } else if (problem.op === '/') {
+                board.innerHTML = renderDivGrid();
+            }
+            updateCarryVisualGuide();
+        }
+
+        // たし算・ひき算グリッド（縦の位取りカラムカラー＋横線直上の繰り上がりポケット＋斜線自動1減り）
+        function renderAddSubGrid() {
+            const strA = String(problem.a);
+            const strB = String(problem.b);
+            const decA = strA.includes('.') ? strA.split('.')[1].length : 0;
+            const decB = strB.includes('.') ? strB.split('.')[1].length : 0;
+            const maxDec = Math.max(decA, decB);
+
+            const scale = Math.pow(10, maxDec);
+            const intA = Math.round(problem.a * scale);
+            const intB = Math.round(problem.b * scale);
+            const ansInt = problem.op === '+' ? intA + intB : intA - intB;
+
+            const len = Math.max(String(intA).length, String(intB).length, String(ansInt).length, maxDec + 1);
+            let padA = String(intA).padStart(len, ' ');
+            let padB = String(intB).padStart(len, ' ');
+
+            // 0補完モードがOFFのとき末尾の余分な0を空白にする
+            if (!padZeroMode && decA < maxDec) {
+                const diff = maxDec - decA;
+                padA = ' '.repeat(diff) + padA.slice(0, len - diff);
+            }
+            if (!padZeroMode && decB < maxDec) {
+                const diff = maxDec - decB;
+                padB = ' '.repeat(diff) + padB.slice(0, len - diff);
+            }
+
+            const cols = [];
+            for (let i = 0; i < len; i++) {
+                const power = len - 1 - i;
+                cols.push({ idx: i, power, isDecimalAfter: maxDec > 0 && power === maxDec });
+            }
+
+            let html = `<div class="inline-flex flex-col items-end gap-1.5 p-3.5 bg-slate-50/80 rounded-3xl border-2 border-slate-200">`;
+
+            // 位取りヘッダー行
+            html += `<div class="flex items-center gap-1.5 pl-10">`;
+            cols.forEach(c => {
+                const pIdx = Math.max(0, Math.min(4, c.power - maxDec));
+                const pc = PLACE_COLORS[pIdx];
+                const label = c.power < maxDec ? `1/${Math.pow(10, maxDec - c.power)}` : pc.name;
+                html += `<div class="w-12 text-center text-[10px] font-black ${pc.text} ${pc.bg} rounded-lg py-0.5 border ${pc.border}">${label}</div>`;
+                if (c.isDecimalAfter) html += `<div class="w-3"></div>`;
+            });
+            html += `</div>`;
+
+            // ひき算の上段メモ（赤＝1へった数 / 青＝かりた10）
+            if (problem.op === '-') {
+                html += `<div class="flex items-center gap-1.5 pl-10">`;
+                cols.forEach(c => {
+                    const redVal = userCells[`subRed_${c.idx}`] || '';
+                    const blueVal = userCells[`subBlue_${c.idx}`] || '';
+                    html += `
+                        <div class="w-12 flex flex-col gap-0.5">
+                            <div id="cell_subRed_${c.idx}" onclick="selectCell('subRed_${c.idx}')" title="1へった数"
+                                class="h-6 rounded-lg border-2 border-dashed border-rose-300 bg-rose-50 text-center text-xs font-black text-rose-600 flex items-center justify-center cursor-pointer">${redVal}</div>
+                            <div id="cell_subBlue_${c.idx}" onclick="selectCell('subBlue_${c.idx}')" title="かりた10"
+                                class="h-6 rounded-lg border-2 border-dashed border-sky-300 bg-sky-50 text-center text-[11px] font-black text-sky-600 flex items-center justify-center cursor-pointer">${blueVal}</div>
+                        </div>`;
+                    if (c.isDecimalAfter) html += `<div class="w-3"></div>`;
+                });
+                html += `</div>`;
+            }
+
+            // 1段目の数字
+            html += `<div class="flex items-center gap-1.5 pl-10">`;
+            cols.forEach(c => {
+                const ch = padA[c.idx];
+                const pIdx = Math.max(0, Math.min(4, c.power - maxDec));
+                const pc = PLACE_COLORS[pIdx];
+                const slashed = userSlashes[`top_${c.idx}`];
+                const clickAttr = (problem.op === '-' && ch !== ' ') ? `onclick="toggleSubBorrow(${c.idx}, '${ch}')"` : '';
+                html += `<div id="topDigit_${c.idx}" ${clickAttr}
+                    class="w-12 h-12 rounded-xl ${pc.colTint} border-2 border-slate-200 flex items-center justify-center text-2xl font-black text-slate-800 ${problem.op === '-' && ch !== ' ' ? 'cursor-pointer hover:border-rose-400' : ''} ${slashed ? 'slashed-digit' : ''}">${ch === ' ' ? '' : ch}</div>`;
+                if (c.isDecimalAfter) html += `<div class="w-3 text-center text-2xl font-black text-rose-500">.</div>`;
+            });
+            html += `</div>`;
+
+            // 2段目の数字
+            html += `<div class="flex items-center gap-1.5">`;
+            html += `<div class="w-8 text-center text-2xl font-black text-amber-600">${problem.op === '+' ? '＋' : '－'}</div>`;
+            cols.forEach(c => {
+                const ch = padB[c.idx];
+                const pIdx = Math.max(0, Math.min(4, c.power - maxDec));
+                const pc = PLACE_COLORS[pIdx];
+                html += `<div id="botDigit_${c.idx}"
+                    class="w-12 h-12 rounded-xl ${pc.colTint} border-2 border-slate-200 flex items-center justify-center text-2xl font-black text-slate-800">${ch === ' ' ? '' : ch}</div>`;
+                if (c.isDecimalAfter) html += `<div class="w-3 text-center text-2xl font-black text-rose-500">.</div>`;
+            });
+            html += `</div>`;
+
+            // たし算の繰り上がりポケット（横線のすぐ上に配置＋斜め矢印ガイド）
+            if (problem.op === '+') {
+                html += `<div class="flex items-center gap-1.5 pl-10 pt-0.5">`;
+                cols.forEach(c => {
+                    const val = userCells[`carry_${c.idx}`] || '';
+                    html += `
+                        <div class="relative w-12">
+                            <div id="cell_carry_${c.idx}" onclick="selectCell('carry_${c.idx}')"
+                                class="w-12 h-7 rounded-xl border-2 border-dashed border-orange-300 bg-orange-50 flex items-center justify-center text-xs font-black text-orange-700 cursor-pointer">${val ? '↖ +' + val : ''}</div>
+                        </div>`;
+                    if (c.isDecimalAfter) html += `<div class="w-3"></div>`;
+                });
+                html += `</div>`;
+            }
+
+            // 筆算の横線
+            html += `<div class="w-full h-1.5 bg-slate-700 rounded-full my-0.5"></div>`;
+
+            // 答え入力行
+            html += `<div class="flex items-center gap-1.5 pl-10">`;
+            cols.forEach(c => {
+                const val = userCells[`ans_${c.idx}`] || '';
+                const pIdx = Math.max(0, Math.min(4, c.power - maxDec));
+                const pc = PLACE_COLORS[pIdx];
+                html += `<div id="cell_ans_${c.idx}" onclick="selectCell('ans_${c.idx}')"
+                    class="w-12 h-13 py-2 rounded-xl border-2 ${pc.border} bg-white flex items-center justify-center text-2xl font-black text-slate-900 cursor-pointer shadow-xs">${val}</div>`;
+                if (c.isDecimalAfter) html += `<div class="w-3 text-center text-2xl font-black text-rose-500">.</div>`;
+            });
+            html += `</div></div>`;
+
+            return html;
+        }
+
+        // かけ算グリッド（①・②・たし算の専用繰り上がりポケット＋段ずらしガイド）
+        function renderMulGrid() {
+            const strA = String(problem.a).replace('.', '');
+            const strB = String(problem.b).replace('.', '');
+            const decA = String(problem.a).includes('.') ? String(problem.a).split('.')[1].length : 0;
+            const decB = String(problem.b).includes('.') ? String(problem.b).split('.')[1].length : 0;
+            const totalDec = decA + decB;
+
+            const intA = Number(strA);
+            const intB = Number(strB);
+            const ansInt = intA * intB;
+            const isTwoDigitB = strB.length >= 2;
+            const colsCount = Math.max(strA.length, strB.length, String(ansInt).length, totalDec + 1);
+
+            const padA = strA.padStart(colsCount, ' ');
+            const padB = strB.padStart(colsCount, ' ');
+
+            let html = `<div class="inline-flex flex-col items-end gap-1.5 p-3.5 bg-slate-50/80 rounded-3xl border-2 border-slate-200">`;
+
+            // 1段目 A
+            html += `<div class="flex items-center gap-1.5 pl-16">`;
+            for (let i = 0; i < colsCount; i++) {
+                html += `<div id="mulTop_${i}" class="w-11 h-11 rounded-xl bg-white border-2 border-slate-200 flex items-center justify-center text-xl font-black text-slate-800">${padA[i] === ' ' ? '' : padA[i]}</div>`;
+            }
+            html += `</div>`;
+
+            // 2段目 × B
+            html += `<div class="flex items-center gap-1.5 pl-6">`;
+            html += `<div class="w-8 text-center text-xl font-black text-amber-600">×</div>`;
+            for (let i = 0; i < colsCount; i++) {
+                html += `<div id="mulBot_${i}" class="w-11 h-11 rounded-xl bg-white border-2 border-slate-200 flex items-center justify-center text-xl font-black text-slate-800">${padB[i] === ' ' ? '' : padB[i]}</div>`;
+            }
+            html += `</div>`;
+
+            // ①のくり上がり（1段目のすぐ上）
+            html += `<div class="flex items-center gap-1.5">`;
+            html += `<div class="w-14 text-right pr-1 text-[10px] font-black text-orange-600">①くり上がり</div>`;
+            for (let i = 0; i < colsCount; i++) {
+                const v = userCells[`mc1_${i}`] || '';
+                html += `<div id="cell_mc1_${i}" onclick="selectCell('mc1_${i}')"
+                    class="w-11 h-6 rounded-lg border-2 border-dashed border-orange-300 bg-orange-50 flex items-center justify-center text-xs font-black text-orange-600 cursor-pointer">${v ? '+' + v : ''}</div>`;
+            }
+            html += `</div>`;
+
+            html += `<div class="w-full h-1.5 bg-slate-700 rounded-full"></div>`;
+
+            // 部分積1（または1桁かけ算の答え）
+            const row1Prefix = isTwoDigitB ? 'mp1' : 'ans';
+            html += `<div class="flex items-center gap-1.5">`;
+            html += `<div class="w-14 text-right pr-1 text-[10px] font-black text-slate-500">${isTwoDigitB ? '① 一の位' : 'こたえ'}</div>`;
+            for (let i = 0; i < colsCount; i++) {
+                const v = userCells[`${row1Prefix}_${i}`] || '';
+                const hasDot = !isTwoDigitB && totalDec > 0 && (colsCount - 1 - i) === totalDec;
+                html += `<div id="cell_${row1Prefix}_${i}" onclick="selectCell('${row1Prefix}_${i}')"
+                    class="w-11 h-11 rounded-xl border-2 border-orange-300 bg-white flex items-center justify-center text-xl font-black text-slate-900 cursor-pointer">${v}</div>`;
+                if (hasDot) html += `<div class="w-2 text-center text-xl font-black text-rose-500">.</div>`;
+            }
+            html += `</div>`;
+
+            if (isTwoDigitB) {
+                // ②のくり上がり（2段目のすぐ上）
+                html += `<div class="flex items-center gap-1.5 pt-1">`;
+                html += `<div class="w-14 text-right pr-1 text-[10px] font-black text-emerald-600">②くり上がり</div>`;
+                for (let i = 0; i < colsCount; i++) {
+                    const v = userCells[`mc2_${i}`] || '';
+                    html += `<div id="cell_mc2_${i}" onclick="selectCell('mc2_${i}')"
+                        class="w-11 h-6 rounded-lg border-2 border-dashed border-emerald-300 bg-emerald-50 flex items-center justify-center text-xs font-black text-emerald-600 cursor-pointer">${v ? '+' + v : ''}</div>`;
+                }
+                html += `</div>`;
+
+                // 部分積2（右端は1つ左へずらすガイド）
+                html += `<div class="flex items-center gap-1.5">`;
+                html += `<div class="w-14 text-right pr-1 text-[10px] font-black text-emerald-700">② 十の位</div>`;
+                for (let i = 0; i < colsCount; i++) {
+                    if (i === colsCount - 1) {
+                        html += `<div class="w-11 h-11 rounded-xl bg-slate-100 border-2 border-dashed border-slate-300 flex items-center justify-center text-[10px] font-black text-slate-400">ずらす</div>`;
+                    } else {
+                        const v = userCells[`mp2_${i}`] || '';
+                        html += `<div id="cell_mp2_${i}" onclick="selectCell('mp2_${i}')"
+                            class="w-11 h-11 rounded-xl border-2 border-emerald-300 bg-white flex items-center justify-center text-xl font-black text-slate-900 cursor-pointer">${v}</div>`;
+                    }
+                }
+                html += `</div>`;
+
+                // たし算のくり上がり（最終答えのすぐ上）
+                html += `<div class="flex items-center gap-1.5 pt-1">`;
+                html += `<div class="w-14 text-right pr-1 text-[10px] font-black text-purple-600">たし算メモ</div>`;
+                for (let i = 0; i < colsCount; i++) {
+                    const v = userCells[`mca_${i}`] || '';
+                    html += `<div id="cell_mca_${i}" onclick="selectCell('mca_${i}')"
+                        class="w-11 h-6 rounded-lg border-2 border-dashed border-purple-300 bg-purple-50 flex items-center justify-center text-xs font-black text-purple-600 cursor-pointer">${v ? '+' + v : ''}</div>`;
+                }
+                html += `</div>`;
+
+                html += `<div class="w-full h-1.5 bg-slate-700 rounded-full"></div>`;
+
+                // 最終合計行
+                html += `<div class="flex items-center gap-1.5">`;
+                html += `<div class="w-14 text-right pr-1 text-[10px] font-black text-blue-700">こたえ</div>`;
+                for (let i = 0; i < colsCount; i++) {
+                    const v = userCells[`ans_${i}`] || '';
+                    const hasDot = totalDec > 0 && (colsCount - 1 - i) === totalDec;
+                    html += `<div id="cell_ans_${i}" onclick="selectCell('ans_${i}')"
+                        class="w-11 h-11 rounded-xl border-2 border-blue-400 bg-white flex items-center justify-center text-xl font-black text-slate-900 cursor-pointer">${v}</div>`;
+                    if (hasDot) html += `<div class="w-2 text-center text-xl font-black text-rose-500">.</div>`;
+                }
+                html += `</div>`;
+            }
+
+            html += `</div>`;
+            return html;
+        }
+
+        // わり算グリッド（た・か・ひ・おリズム、ペア自動マーク、斜線＆1減るメモ）
+        function renderDivGrid() {
+            const strB = String(problem.b);
+            const strA = String(problem.a);
+            const decA = strA.includes('.') ? strA.split('.')[1].length : 0;
+            const digitsB = strB.replace('.', '').split('');
+            const digitsA = strA.replace('.', '').split('');
+            const colsCount = digitsA.length;
+
+            const intA = Number(strA.replace('.', ''));
+            const intB = Number(strB.replace('.', ''));
+            const qStr = String(Math.floor(intA / intB));
+            const stepsCount = Math.max(1, qStr.length);
+
+            let html = `<div class="inline-flex flex-col items-end gap-1.5 p-3.5 bg-slate-50/80 rounded-3xl border-2 border-slate-200">`;
+
+            // 1. 商（たてる）の行
+            html += `<div class="flex items-center gap-1.5">`;
+            html += `<div class="w-20 text-right pr-2 text-xs font-black text-amber-700">① たてる ▶</div>`;
+            digitsB.forEach(() => { html += `<div class="w-10"></div>`; });
+            html += `<div class="w-3"></div>`;
+            for (let c = 0; c < colsCount; c++) {
+                const v = userCells[`q_${c}`] || '';
+                const isPaired = userDivPairs[`q_${c}`];
+                const hasDot = decA > 0 && (colsCount - 1 - c) === decA;
+                html += `
+                    <div class="relative">
+                        <div id="cell_q_${c}" onclick="selectCell('q_${c}')"
+                            class="w-11 h-11 rounded-xl border-2 border-amber-400 bg-white flex items-center justify-center text-xl font-black text-slate-900 cursor-pointer ${isPaired ? 'div-pair-highlight' : ''}">${v}</div>
+                        <button onclick="toggleDivPair('q_${c}')" title="かけるペアマーク"
+                            class="absolute -bottom-1.5 -right-1.5 w-5 h-5 rounded-full text-[10px] font-black border shadow-xs ${isPaired ? 'bg-emerald-500 text-white border-emerald-600' : 'bg-white text-emerald-600 border-emerald-300'}">×</button>
+                    </div>`;
+                if (hasDot) html += `<div class="w-2 text-center text-xl font-black text-rose-500">.</div>`;
+            }
+            html += `</div>`;
+
+            // わられる数の上の「1へったメモ（赤）・かりた10（青）」
+            html += `<div class="flex items-center gap-1.5">`;
+            html += `<div class="w-20"></div>`;
+            digitsB.forEach(() => { html += `<div class="w-10"></div>`; });
+            html += `<div class="w-3"></div>`;
+            for (let c = 0; c < colsCount; c++) {
+                const rVal = userCells[`divRed_0_${c}`] || '';
+                const bVal = userCells[`divBlue_0_${c}`] || '';
+                html += `
+                    <div class="w-11 flex gap-0.5">
+                        <div id="cell_divRed_0_${c}" onclick="selectCell('divRed_0_${c}')" class="flex-1 h-5 rounded bg-rose-50 border border-dashed border-rose-300 text-[10px] font-black text-rose-600 flex items-center justify-center cursor-pointer">${rVal}</div>
+                        <div id="cell_divBlue_0_${c}" onclick="selectCell('divBlue_0_${c}')" class="flex-1 h-5 rounded bg-sky-50 border border-dashed border-sky-300 text-[10px] font-black text-sky-600 flex items-center justify-center cursor-pointer">${bVal}</div>
+                    </div>`;
+            }
+            html += `</div>`;
+
+            // 2. わる数 ） わられる数
+            html += `<div class="flex items-center gap-1.5">`;
+            html += `<div class="w-20"></div>`;
+            digitsB.forEach((d, bi) => {
+                const isPaired = userDivPairs[`b_${bi}`];
+                html += `
+                    <div id="divB_${bi}" onclick="toggleDivPair('b_${bi}')" title="タップで×マーク"
+                        class="relative w-10 h-11 rounded-xl bg-white border-2 border-slate-300 flex items-center justify-center text-xl font-black text-slate-800 cursor-pointer ${isPaired ? 'div-pair-highlight' : ''}">
+                        ${d}
+                        ${isPaired ? '<span class="absolute -top-2 -right-1.5 bg-emerald-500 text-white text-[10px] px-1 rounded-full">×</span>' : ''}
+                    </div>`;
+            });
+            html += `<div class="w-3 text-center text-2xl font-black text-slate-700">)</div>`;
+            for (let c = 0; c < colsCount; c++) {
+                const d = digitsA[c];
+                const slashed = userSlashes[`divA_0_${c}`];
+                const hasDot = decA > 0 && (colsCount - 1 - c) === decA;
+                html += `<div id="divA_0_${c}" onclick="toggleDivBorrow(0, ${c}, '${d}')" title="タップで斜線＆1減るメモ"
+                    class="w-11 h-11 rounded-xl bg-white border-2 border-slate-300 border-t-4 border-t-slate-700 flex items-center justify-center text-xl font-black text-slate-800 cursor-pointer hover:border-rose-300 ${slashed ? 'slashed-digit' : ''}">${d}</div>`;
+                if (hasDot) html += `<div class="w-2 text-center text-xl font-black text-rose-500">.</div>`;
+            }
+            html += `</div>`;
+
+            // 3. 各ステップの「かける」「ひく・おろす」
+            for (let s = 0; s < stepsCount; s++) {
+                html += `<div class="flex items-center gap-1.5">`;
+                html += `<div class="w-20 text-right pr-2 text-[10px] font-black text-orange-600">くり上がり</div>`;
+                digitsB.forEach(() => { html += `<div class="w-10"></div>`; });
+                html += `<div class="w-3"></div>`;
+                for (let c = 0; c < colsCount; c++) {
+                    const mc = userCells[`divMc_${s}_${c}`] || '';
+                    html += `<div id="cell_divMc_${s}_${c}" onclick="selectCell('divMc_${s}_${c}')"
+                        class="w-11 h-5 rounded-lg border border-dashed border-orange-300 bg-orange-50 flex items-center justify-center text-[10px] font-black text-orange-600 cursor-pointer">${mc ? '+' + mc : ''}</div>`;
+                }
+                html += `</div>`;
+
+                html += `<div class="flex items-center gap-1.5">`;
+                html += `<div class="w-20 text-right pr-2 text-xs font-black text-emerald-700">② かける ▶</div>`;
+                digitsB.forEach(() => { html += `<div class="w-10"></div>`; });
+                html += `<div class="w-3"></div>`;
+                for (let c = 0; c < colsCount; c++) {
+                    const v = userCells[`divMul_${s}_${c}`] || '';
+                    html += `<div id="cell_divMul_${s}_${c}" onclick="selectCell('divMul_${s}_${c}')"
+                        class="w-11 h-11 rounded-xl border-2 border-emerald-300 bg-white flex items-center justify-center text-xl font-black text-slate-900 cursor-pointer">${v}</div>`;
+                }
+                html += `</div>`;
+
+                // ひき算の横線（かけ算と同じくはっきりした横線を引く）
+                html += `<div class="flex items-center gap-1.5 my-0.5">`;
+                html += `<div class="w-20 text-right pr-2 text-[10px] font-black text-slate-400">ひく線</div>`;
+                digitsB.forEach(() => { html += `<div class="w-10"></div>`; });
+                html += `<div class="w-3"></div>`;
+                html += `<div style="width: ${colsCount * 44 + (colsCount - 1) * 6}px" class="h-1.5 bg-slate-700 rounded-full"></div>`;
+                html += `</div>`;
+
+                if (s < stepsCount - 1) {
+                    html += `<div class="flex items-center gap-1.5">`;
+                    html += `<div class="w-20"></div>`;
+                    digitsB.forEach(() => { html += `<div class="w-10"></div>`; });
+                    html += `<div class="w-3"></div>`;
+                    for (let c = 0; c < colsCount; c++) {
+                        const rVal = userCells[`divRed_${s + 1}_${c}`] || '';
+                        const bVal = userCells[`divBlue_${s + 1}_${c}`] || '';
+                        html += `
+                            <div class="w-11 flex gap-0.5">
+                                <div id="cell_divRed_${s + 1}_${c}" onclick="selectCell('divRed_${s + 1}_${c}')" class="flex-1 h-5 rounded bg-rose-50 border border-dashed border-rose-300 text-[10px] font-black text-rose-600 flex items-center justify-center cursor-pointer">${rVal}</div>
+                                <div id="cell_divBlue_${s + 1}_${c}" onclick="selectCell('divBlue_${s + 1}_${c}')" class="flex-1 h-5 rounded bg-sky-50 border border-dashed border-sky-300 text-[10px] font-black text-sky-600 flex items-center justify-center cursor-pointer">${bVal}</div>
+                            </div>`;
+                    }
+                    html += `</div>`;
+                }
+
+                const label = s === stepsCount - 1 ? '③ ひく・あまり' : '③ ひく・④ おろす';
+                html += `<div class="flex items-center gap-1.5">`;
+                html += `<div class="w-20 text-right pr-2 text-[11px] font-black text-blue-700">${label}</div>`;
+                digitsB.forEach(() => { html += `<div class="w-10"></div>`; });
+                html += `<div class="w-3"></div>`;
+                for (let c = 0; c < colsCount; c++) {
+                    const v = userCells[`divRem_${s}_${c}`] || '';
+                    const slashed = userSlashes[`divA_${s + 1}_${c}`];
+                    html += `
+                        <div class="relative">
+                            <div id="cell_divRem_${s}_${c}" onclick="selectCell('divRem_${s}_${c}')"
+                                class="w-11 h-11 rounded-xl border-2 border-blue-300 bg-white flex items-center justify-center text-xl font-black text-slate-900 cursor-pointer ${slashed ? 'slashed-digit' : ''}">${v}</div>
+                            ${(s < stepsCount - 1 && v !== '') ? `<button onclick="toggleDivBorrow(${s + 1}, ${c}, '${v}')" class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black">／</button>` : ''}
+                        </div>`;
+                }
+                html += `</div>`;
+            }
+
+            html += `</div>`;
+            return html;
+        }
+
+        // ==========================================
+        // 5. 筆算インタラクション（入力・自動カーソル・斜線・自動ガイド）
+        // ==========================================
+        function selectCell(cellId) {
+            activeCellId = cellId;
+            document.querySelectorAll('.active-cell').forEach(el => el.classList.remove('active-cell'));
+            const el = document.getElementById('cell_' + cellId);
+            if (el) el.classList.add('active-cell');
+
+            // わり算の「かける」マスを選んだら対応ペアを自動マーク
+            if (cellId.startsWith('divMul_')) {
+                const [, sStr, cStr] = cellId.split('_');
+                const s = Number(sStr);
+                const c = Number(cStr);
+                const digitsB = String(problem.b).replace('.', '').split('');
+                userDivPairs = {};
+                const qCol = Math.min(String(problem.a).replace('.', '').length - 1, s + (digitsB.length - 1));
+                userDivPairs[`q_${qCol}`] = true;
+                const bIdx = digitsB.length === 1 ? 0 : Math.max(0, Math.min(digitsB.length - 1, digitsB.length - 1 - (qCol - c)));
+                userDivPairs[`b_${bIdx}`] = true;
+                renderHissanBoard();
+                const reEl = document.getElementById('cell_' + cellId);
+                if (reEl) reEl.classList.add('active-cell');
+                const bDigit = digitsB[bIdx];
+                const qDigit = userCells[`q_${qCol}`] || '？';
+                setOwlSpeech(`緑の「×」マークがついた <strong>わる数 ${bDigit} × 商 ${qDigit}</strong> をかけよう！`);
+            }
+            updateCarryVisualGuide();
+        }
+
+        function inputDigit(d) {
+            if (!activeCellId) return;
+            userCells[activeCellId] = d;
+            const prevId = activeCellId;
+            renderHissanBoard();
+
+            // 自動カーソル移動（答えや部分積の行なら1つ左のマスへ）
+            const autoMove = document.getElementById('autoMoveCheck')?.checked;
+            if (autoMove && (prevId.startsWith('ans_') || prevId.startsWith('mp1_') || prevId.startsWith('mp2_'))) {
+                const [prefix, idxStr] = prevId.split('_');
+                const nextIdx = Number(idxStr) - 1;
+                const nextId = `${prefix}_${nextIdx}`;
+                if (nextIdx >= 0 && document.getElementById('cell_' + nextId)) {
+                    selectCell(nextId);
+                    return;
+                }
+            }
+            const el = document.getElementById('cell_' + prevId);
+            if (el) el.classList.add('active-cell');
+            updateCarryVisualGuide();
+        }
+
+        function clearActiveCell() {
+            if (!activeCellId) return;
+            delete userCells[activeCellId];
+            renderHissanBoard();
+            const el = document.getElementById('cell_' + activeCellId);
+            if (el) el.classList.add('active-cell');
+        }
+
+        function toggleDecimalAtActive() {
+            if (!activeCellId) return;
+            const cur = userCells[activeCellId] || '';
+            userCells[activeCellId] = cur.includes('.') ? cur.replace('.', '') : (cur + '.');
+            renderHissanBoard();
+        }
+
+        function toggleSubBorrow(colIdx, digitChar) {
+            const key = `top_${colIdx}`;
+            const num = Number(digitChar);
+            if (userSlashes[key]) {
+                delete userSlashes[key];
+                delete userCells[`subRed_${colIdx}`];
+                delete userCells[`subBlue_${colIdx + 1}`];
+            } else {
+                userSlashes[key] = true;
+                if (num === 0 && userCells[`subBlue_${colIdx}`]) {
+                    userCells[`subRed_${colIdx}`] = '9';
+                } else {
+                    userCells[`subRed_${colIdx}`] = String(Math.max(0, num - 1));
+                }
+                userCells[`subBlue_${colIdx + 1}`] = '+10';
+                setOwlSpeech(`おとなりから <strong>10</strong> を借りたね！ <strong>${num}</strong> に斜線を引いて、1へった <strong>${userCells[`subRed_${colIdx}`]}</strong> と <strong>+10</strong> をメモしたよ。`);
+            }
+            renderHissanBoard();
+        }
+
+        function toggleDivBorrow(rowIdx, colIdx, digitChar) {
+            const key = `divA_${rowIdx}_${colIdx}`;
+            const num = Number(digitChar);
+            if (userSlashes[key]) {
+                delete userSlashes[key];
+                delete userCells[`divRed_${rowIdx}_${colIdx}`];
+                delete userCells[`divBlue_${rowIdx}_${colIdx + 1}`];
+            } else {
+                userSlashes[key] = true;
+                userCells[`divRed_${rowIdx}_${colIdx}`] = num === 0 && userCells[`divBlue_${rowIdx}_${colIdx}`] ? '9' : String(Math.max(0, num - 1));
+                userCells[`divBlue_${rowIdx}_${colIdx + 1}`] = '+10';
+                setOwlSpeech(`わり算のひき算でも、借りてきたら斜線！ 1へった <strong>${userCells[`divRed_${rowIdx}_${colIdx}`]}</strong> とおとなりの <strong>+10</strong> を表示したよ。`);
+            }
+            renderHissanBoard();
+        }
+
+        function toggleDivPair(pairKey) {
+            if (userDivPairs[pairKey]) delete userDivPairs[pairKey];
+            else userDivPairs[pairKey] = true;
+            renderHissanBoard();
+        }
+
+        function updateCarryVisualGuide() {
+            document.querySelectorAll('.carry-target-pulse, .source-highlight').forEach(el => {
+                el.classList.remove('carry-target-pulse', 'source-highlight');
+            });
+            if (!showCarryGuide || !activeCellId) return;
+
+            if (problem.op === '+' && activeCellId.startsWith('ans_')) {
+                const idx = Number(activeCellId.split('_')[1]);
+                const topEl = document.getElementById(`topDigit_${idx}`);
+                const botEl = document.getElementById(`botDigit_${idx}`);
+                if (topEl) topEl.classList.add('source-highlight');
+                if (botEl) botEl.classList.add('source-highlight');
+
+                const aVal = Number(topEl?.textContent || 0);
+                const bVal = Number(botEl?.textContent || 0);
+                const prevCarry = Number(userCells[`carry_${idx}`] || 0);
+                const sum = aVal + bVal + prevCarry;
+                if (sum >= 10 && idx > 0) {
+                    const carryBox = document.getElementById(`cell_carry_${idx - 1}`);
+                    if (carryBox) carryBox.classList.add('carry-target-pulse');
+                    setOwlSpeech(`${aVal} ＋ ${bVal}${prevCarry ? ' ＋ ' + prevCarry : ''} ＝ <strong>${sum}</strong>！ 10のまとまり（<strong>${Math.floor(sum / 10)}</strong>）を左のオレンジポケットに入れて、バラ（<strong>${sum % 10}</strong>）を下に書こう！`);
+                }
+            } else if (problem.op === '-' && activeCellId.startsWith('ans_')) {
+                const idx = Number(activeCellId.split('_')[1]);
+                const topEl = document.getElementById(`topDigit_${idx}`);
+                const botEl = document.getElementById(`botDigit_${idx}`);
+                if (topEl) topEl.classList.add('source-highlight');
+                if (botEl) botEl.classList.add('source-highlight');
+
+                const rawTop = Number(topEl?.textContent || 0);
+                const reducedTop = userCells[`subRed_${idx}`] !== undefined ? Number(userCells[`subRed_${idx}`]) : rawTop;
+                const borrowed = userCells[`subBlue_${idx}`] ? 10 : 0;
+                const bVal = Number(botEl?.textContent || 0);
+                if (reducedTop + borrowed < bVal && idx > 0) {
+                    setOwlSpeech(`上の <strong>${reducedTop}</strong> から下の <strong>${bVal}</strong> は引けないね！おとなりの数字をタップして <strong>10</strong> を借りてこよう！`);
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. 筆算の答え合わせ＆つまずき診断
+        // ==========================================
+        function checkHissanAnswer() {
+            const fb = document.getElementById('resultFeedback');
+            fb.classList.remove('hidden');
+
+            if (problem.op === '/') {
+                const digitsA = String(problem.a).replace('.', '').split('');
+                let qStr = '';
+                for (let c = 0; c < digitsA.length; c++) qStr += (userCells[`q_${c}`] || '');
+                const expectedQ = Math.floor(problem.a / problem.b);
+                if (Number(qStr) === expectedQ) {
+                    fb.className = 'mt-3 p-4 rounded-2xl text-base font-black text-center bg-emerald-100 text-emerald-800 border-2 border-emerald-400 hanamaru-pop';
+                    fb.innerHTML = `💮 だいせいかい！ 商は <strong>${expectedQ}</strong> だね。ていねいに筆算できたね！`;
+                    setOwlSpeech('すごいすごい！花丸満点だよ！次の問題にもチャレンジしてみよう！');
+                    triggerCelebration(`わり算の商 ${expectedQ} だいせいかい！`);
+                } else {
+                    fb.className = 'mt-3 p-3.5 rounded-2xl text-sm font-black text-center bg-rose-100 text-rose-800 border-2 border-rose-300';
+                    fb.innerHTML = `おしい！ 上の「① たてる（商）」の数字と、たてた位置をもういちど見直してみよう。`;
+                }
+                return;
+            }
+
+            const strA = String(problem.a);
+            const strB = String(problem.b);
+            const decA = strA.includes('.') ? strA.split('.')[1].length : 0;
+            const decB = strB.includes('.') ? strB.split('.')[1].length : 0;
+            const maxDec = problem.op === '*' ? (decA + decB) : Math.max(decA, decB);
+
+            let rawAns = '';
+            Object.keys(userCells)
+                .filter(k => k.startsWith('ans_'))
+                .sort((a, b) => Number(a.split('_')[1]) - Number(b.split('_')[1]))
+                .forEach(k => { rawAns += userCells[k]; });
+
+            const userNum = maxDec > 0 ? Number(rawAns) / Math.pow(10, maxDec) : Number(rawAns);
+            const expected = problem.op === '+' ? +(problem.a + problem.b).toFixed(4)
+                           : problem.op === '-' ? +(problem.a - problem.b).toFixed(4)
+                           : +(problem.a * problem.b).toFixed(4);
+
+            if (rawAns !== '' && Math.abs(userNum - expected) < 0.0001) {
+                fb.className = 'mt-3 p-4 rounded-2xl text-base font-black text-center bg-emerald-100 text-emerald-800 border-2 border-emerald-400 hanamaru-pop';
+                fb.innerHTML = `💮 だいせいかい！ こたえは <strong>${expected}</strong> です！`;
+                setOwlSpeech('やったね！位取りもバッチリそろって花丸大正解だよ！');
+                triggerCelebration(`こたえ ${expected} 花丸満点！`);
+            } else {
+                // つまずき原因の簡易診断
+                let diag = 'くり上がり・くり下がりや、位の位置をもういちど確かめてみよう。';
+                if (problem.op === '*' && String(problem.b).replace('.', '').length >= 2) {
+                    diag = '2だん目（十の位をかける計算）を1つ左にずらしているか、最後のたし算を確かめてみよう！';
+                } else if (problem.op === '-') {
+                    diag = '借りてきたあと、おとなりの数字から「1」減らしているか確かめてみよう！';
+                }
+                fb.className = 'mt-3 p-3.5 rounded-2xl text-sm font-black text-center bg-rose-100 text-rose-800 border-2 border-rose-300';
+                fb.innerHTML = `もうすこし！ ${diag}`;
+            }
+        }
+
+        function openCustomModal() { document.getElementById('customModal').classList.remove('hidden'); }
+        function closeCustomModal() { document.getElementById('customModal').classList.add('hidden'); }
+        function applyCustomProblem() {
+            const a = Number(document.getElementById('customNumA').value);
+            const b = Number(document.getElementById('customNumB').value);
+            const op = document.getElementById('customOp').value;
+            if (isNaN(a) || isNaN(b) || (op === '/' && b === 0)) return;
+            problem = { a, b, op };
+            closeCustomModal();
+            resetBoardInputs();
+        }
+
+        // ==========================================
+        // 7. 大きな数・がい数ラボ
+        // ==========================================
+        let bnTopic = 'round';
+        let bnProblem = null;
+
+        function selectBigNumTopic(t) {
+            bnTopic = t;
+            ['round', 'place', 'range'].forEach(k => {
+                document.getElementById('bnTab_' + k).className = k === t
+                    ? 'px-4 py-2 rounded-2xl font-black text-xs sm:text-sm bg-amber-500 text-white shadow'
+                    : 'px-4 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200';
+            });
+            generateBigNumProblem();
+        }
+
+        function generateBigNumProblem() {
+            document.getElementById('bnFeedback').classList.add('hidden');
+            document.getElementById('bnAnswerInput').value = '';
+            if (bnTopic === 'round') {
+                const num = randInt(23410, 89680);
+                bnProblem = { type: 'round', num, targetIdx: 1, watchIdx: 2, ans: Math.round(num / 1000) * 1000 };
+            } else if (bnTopic === 'place') {
+                const oku = randInt(2, 45);
+                const man = randInt(120, 4500);
+                bnProblem = { type: 'place', oku, man, ans: String(oku * 100000000 + man * 10000) };
+            } else {
+                const base = randInt(3, 8) * 1000;
+                bnProblem = { type: 'range', base, ans: String(base - 500) };
+            }
+            renderBigNumProblem();
+        }
+
+        function renderBigNumProblem() {
+            if (!bnProblem) return generateBigNumProblem();
+            const qBox = document.getElementById('bnQuestionBox');
+            const vBox = document.getElementById('bnVisualBoard');
+
+            if (bnProblem.type === 'round') {
+                const digits = String(bnProblem.num).split('');
+                qBox.innerHTML = `問題： <strong>${bnProblem.num.toLocaleString()}</strong> を、四捨五入して <strong>千の位までのがい数（上から2けた）</strong> にしましょう。`;
+                vBox.innerHTML = `
+                    <div class="flex justify-center gap-2 pt-2">
+                        ${digits.map((d, i) => `
+                            <div class="flex flex-col items-center w-16">
+                                <div class="h-6 flex items-center justify-center">
+                                    ${i === bnProblem.targetIdx ? '<span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full whitespace-nowrap">ここまで残す</span>' : ''}
+                                </div>
+                                <div class="w-12 h-12 rounded-2xl border-2 flex items-center justify-center text-2xl font-black ${i === bnProblem.watchIdx ? 'border-rose-500 bg-rose-50 text-rose-700 ring-4 ring-rose-200' : 'border-slate-300 bg-white text-slate-800'}">${d}</div>
+                                <div class="h-7 flex items-center justify-center mt-1">
+                                    ${i === bnProblem.watchIdx ? '<span class="text-[10px] font-black bg-rose-500 text-white px-2 py-0.5 rounded-full whitespace-nowrap">🔍ここを見る！</span>' : ''}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>`;
+            } else if (bnProblem.type === 'place') {
+                qBox.innerHTML = `問題： <strong>${bnProblem.oku}億 ${bnProblem.man}万</strong> を数字で書きましょう。（空いている位には 0 を入れよう）`;
+                vBox.innerHTML = `
+                    <div class="flex justify-center gap-3 text-center">
+                        <div class="bg-purple-50 border-2 border-purple-300 rounded-2xl p-3">
+                            <div class="text-xs font-black text-purple-700 mb-1">億の部屋（4けた）</div>
+                            <div class="text-xl font-black text-purple-900">${String(bnProblem.oku).padStart(4, ' ')}</div>
+                        </div>
+                        <div class="bg-orange-50 border-2 border-orange-300 rounded-2xl p-3">
+                            <div class="text-xs font-black text-orange-700 mb-1">万の部屋（4けた）</div>
+                            <div class="text-xl font-black text-orange-900">${String(bnProblem.man).padStart(4, '0')}</div>
+                        </div>
+                        <div class="bg-blue-50 border-2 border-blue-300 rounded-2xl p-3">
+                            <div class="text-xs font-black text-blue-700 mb-1">一の部屋（4けた）</div>
+                            <div class="text-xl font-black text-blue-900">0000</div>
+                        </div>
+                    </div>`;
+            } else {
+                qBox.innerHTML = `問題： 四捨五入して <strong>${bnProblem.base}</strong> になる整数のうち、<strong>いちばん小さい数</strong> はいくつですか？`;
+                vBox.innerHTML = `
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center text-sm font-bold text-slate-700">
+                        切り上げて ${bnProblem.base} になる一番小さい数を考えよう！（ ${bnProblem.base - 1000} と ${bnProblem.base} のちょうど真ん中はいくつかな？）
+                    </div>`;
+            }
+        }
+
+        function checkBigNumAnswer() {
+            const val = document.getElementById('bnAnswerInput').value.replace(/,/g, '').trim();
+            const fb = document.getElementById('bnFeedback');
+            fb.classList.remove('hidden');
+            if (val === String(bnProblem.ans)) {
+                fb.className = 'p-3 rounded-2xl text-center font-black text-sm bg-emerald-100 text-emerald-800 border-2 border-emerald-300 hanamaru-pop';
+                fb.textContent = `💮 だいせいかい！ こたえは ${Number(bnProblem.ans).toLocaleString()} です！`;
+                triggerCelebration(`大きな数・がい数 だいせいかい！`);
+            } else {
+                fb.className = 'p-3 rounded-2xl text-center font-black text-sm bg-rose-100 text-rose-800 border-2 border-rose-300';
+                fb.textContent = `おしい！ 見るべき位や 0 の数をもういちど確認してみよう。`;
+            }
+        }
+
+        // ==========================================
+        // 8. 図形・面積・角度スタジオ（図形別＆公式カード付き）
+        // ==========================================
+        let geoTopic = 'triangle';
+        let geoProblem = null;
+        let geoTransformed = false;
+
+        function selectGeoTopic(t) {
+            geoTopic = t;
+            geoTransformed = false;
+            ['triangle', 'parallelogram', 'trapezoid', 'rhombus', 'angle'].forEach(k => {
+                document.getElementById('geoTab_' + k).className = k === t
+                    ? 'px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-amber-500 text-white shadow'
+                    : 'px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200';
+            });
+            generateGeoProblem();
+        }
+
+        function generateGeoProblem() {
+            geoTransformed = false;
+            document.getElementById('geoFeedback').classList.add('hidden');
+            document.getElementById('geoAnswerInput').value = '';
+            document.getElementById('geoFormulaCard').classList.add('hidden');
+
+            if (geoTopic === 'triangle') {
+                const base = randInt(6, 14), height = randInt(4, 10) * 2;
+                geoProblem = { type: 'triangle', base, height, ans: (base * height) / 2, formula: '三角形の面積 ＝ 底辺 × 高さ ÷ 2', unit: '㎠' };
+            } else if (geoTopic === 'parallelogram') {
+                const base = randInt(5, 13), height = randInt(4, 9);
+                geoProblem = { type: 'parallelogram', base, height, ans: base * height, formula: '平行四辺形の面積 ＝ 底辺 × 高さ', unit: '㎠' };
+            } else if (geoTopic === 'trapezoid') {
+                const top = randInt(3, 7), bottom = randInt(8, 13), height = randInt(3, 6) * 2;
+                geoProblem = { type: 'trapezoid', top, bottom, height, ans: ((top + bottom) * height) / 2, formula: '台形の面積 ＝ （上底 ＋ 下底） × 高さ ÷ 2', unit: '㎠' };
+            } else if (geoTopic === 'rhombus') {
+                const d1 = randInt(4, 10) * 2, d2 = randInt(5, 12);
+                geoProblem = { type: 'rhombus', d1, d2, ans: (d1 * d2) / 2, formula: 'ひし形の面積 ＝ 対角線 × 対角線 ÷ 2', unit: '㎠' };
+            } else {
+                const a1 = randInt(45, 75), a2 = randInt(50, 80);
+                geoProblem = { type: 'angle', a1, a2, ans: 180 - a1 - a2, formula: '三角形の3つの角の和 ＝ 180°', unit: '°' };
+            }
+            renderGeoProblem();
+        }
+
+        function toggleGeoFormula() {
+            const card = document.getElementById('geoFormulaCard');
+            card.classList.toggle('hidden');
+            document.getElementById('geoFormulaText').textContent = geoProblem.formula;
+        }
+
+        function toggleGeoTransform() {
+            geoTransformed = !geoTransformed;
+            renderGeoProblem();
+        }
+
+        function renderGeoProblem() {
+            if (!geoProblem) return generateGeoProblem();
+            const qText = document.getElementById('geoQuestionText');
+            const svg = document.getElementById('geoSvgCanvas');
+            document.getElementById('geoUnitLabel').textContent = geoProblem.unit;
+
+            if (geoProblem.type === 'triangle') {
+                qText.textContent = `底辺 ${geoProblem.base}cm、高さ ${geoProblem.height}cm の三角形の面積は？`;
+                svg.innerHTML = geoTransformed
+                    ? `<polygon points="90,170 310,170 170,50" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+                       <polygon points="170,50 310,170 390,50" fill="#bfdbfe" stroke="#2563eb" stroke-width="3" stroke-dasharray="6,4"/>
+                       <text x="200" y="195" text-anchor="middle" font-weight="bold" fill="#1e293b">同じ三角形を2つ合わせると平行四辺形（÷2する理由！）</text>`
+                    : `<polygon points="90,170 310,170 170,50" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+                       <line x1="170" y1="50" x2="170" y2="170" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="5,4"/>
+                       <text x="200" y="195" text-anchor="middle" font-weight="bold" fill="#1e293b">底辺 ${geoProblem.base}cm</text>
+                       <text x="125" y="115" font-weight="bold" fill="#dc2626">高さ ${geoProblem.height}cm</text>`;
+            } else if (geoProblem.type === 'parallelogram') {
+                qText.textContent = `底辺 ${geoProblem.base}cm、高さ ${geoProblem.height}cm の平行四辺形の面積は？`;
+                svg.innerHTML = geoTransformed
+                    ? `<rect x="120" y="50" width="200" height="120" fill="#bbf7d0" stroke="#059669" stroke-width="3"/>
+                       <text x="220" y="195" text-anchor="middle" font-weight="bold" fill="#065f46">左の三角形を右へ移すと長方形（たて×よこ）に変身！</text>`
+                    : `<polygon points="120,50 320,50 270,170 70,170" fill="#bbf7d0" stroke="#059669" stroke-width="3"/>
+                       <line x1="120" y1="50" x2="120" y2="170" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="5,4"/>
+                       <text x="170" y="195" text-anchor="middle" font-weight="bold" fill="#1e293b">底辺 ${geoProblem.base}cm</text>
+                       <text x="130" y="115" font-weight="bold" fill="#dc2626">高さ ${geoProblem.height}cm</text>`;
+            } else if (geoProblem.type === 'trapezoid') {
+                qText.textContent = `上底 ${geoProblem.top}cm、下底 ${geoProblem.bottom}cm、高さ ${geoProblem.height}cm の台形の面積は？`;
+                svg.innerHTML = `<polygon points="140,50 260,50 320,170 90,170" fill="#ddd6fe" stroke="#7c3aed" stroke-width="3"/>
+                    <line x1="140" y1="50" x2="140" y2="170" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="5,4"/>
+                    <text x="200" y="38" text-anchor="middle" font-weight="bold" fill="#1e293b">上底 ${geoProblem.top}cm</text>
+                    <text x="205" y="195" text-anchor="middle" font-weight="bold" fill="#1e293b">下底 ${geoProblem.bottom}cm</text>
+                    <text x="150" y="115" font-weight="bold" fill="#dc2626">高さ ${geoProblem.height}cm</text>`;
+            } else if (geoProblem.type === 'rhombus') {
+                qText.textContent = `対角線が ${geoProblem.d1}cm と ${geoProblem.d2}cm のひし形の面積は？`;
+                svg.innerHTML = `<polygon points="210,30 330,110 210,190 90,110" fill="#fbcfe8" stroke="#db2777" stroke-width="3"/>
+                    <line x1="210" y1="30" x2="210" y2="190" stroke="#2563eb" stroke-width="2" stroke-dasharray="5,4"/>
+                    <line x1="90" y1="110" x2="330" y2="110" stroke="#2563eb" stroke-width="2" stroke-dasharray="5,4"/>
+                    <text x="220" y="75" font-weight="bold" fill="#1d4ed8">たて ${geoProblem.d1}cm</text>
+                    <text x="260" y="102" font-weight="bold" fill="#1d4ed8">よこ ${geoProblem.d2}cm</text>`;
+            } else {
+                qText.textContent = `三角形の2つの角が ${geoProblem.a1}° と ${geoProblem.a2}° のとき、残りの角 ア は何度ですか？`;
+                svg.innerHTML = `<polygon points="80,175 340,175 190,45" fill="#fef3c7" stroke="#d97706" stroke-width="3"/>
+                    <text x="115" y="165" font-weight="bold" fill="#1e293b">${geoProblem.a1}°</text>
+                    <text x="285" y="165" font-weight="bold" fill="#1e293b">${geoProblem.a2}°</text>
+                    <text x="190" y="85" text-anchor="middle" font-weight="bold" fill="#dc2626">ア = ？°</text>`;
+            }
+        }
+
+        function checkGeoAnswer() {
+            const val = Number(document.getElementById('geoAnswerInput').value);
+            const fb = document.getElementById('geoFeedback');
+            fb.classList.remove('hidden');
+            if (Math.abs(val - geoProblem.ans) < 0.01) {
+                fb.className = 'p-3 rounded-2xl text-center font-black text-sm bg-emerald-100 text-emerald-800 border-2 border-emerald-300 hanamaru-pop';
+                fb.textContent = `💮 だいせいかい！ こたえは ${geoProblem.ans}${geoProblem.unit} です！`;
+                triggerCelebration(`${geoProblem.ans}${geoProblem.unit} ばっちり正解！`);
+            } else {
+                fb.className = 'p-3 rounded-2xl text-center font-black text-sm bg-rose-100 text-rose-800 border-2 border-rose-300';
+                fb.textContent = `おしい！ 「📖 公式をみる」ボタンを押して式を確かめてみよう。`;
+            }
+        }
+
+        // ==========================================
+        // 9. 単位のへんしんスタジオ
+        // ==========================================
+        let unitTopic = 'length';
+        let unitProblem = null;
+
+        const UNIT_RULES = {
+            length: '📏 <strong>1cm ＝ 10mm</strong> ／ <strong>1m ＝ 100cm</strong>（0を2つ）／ <strong>1km ＝ 1000m</strong>（0を3つ）',
+            volume: '🥛 <strong>1L ＝ 10dL</strong> ／ <strong>1dL ＝ 100mL</strong> ／ <strong>1L ＝ 1000mL</strong>',
+            weight: '⚖️ <strong>1kg ＝ 1000g</strong>（0を3つ）／ <strong>1t ＝ 1000kg</strong>（0を3つ）',
+            areaVol: '🗺️ <strong>1㎡ ＝ 10000㎠</strong>（0を4つ）／ <strong>1a ＝ 100㎡</strong> ／ <strong>1ha ＝ 10000㎡</strong> ／ <strong>1L ＝ 1000㎤</strong>',
+            time: '⏰ <strong>1分 ＝ 60秒</strong> ／ <strong>1時間 ＝ 60分</strong>（60をかけたり60でわったりするよ！）'
+        };
+
+        function selectUnitTopic(t) {
+            unitTopic = t;
+            ['length', 'volume', 'weight', 'areaVol', 'time'].forEach(k => {
+                document.getElementById('uTab_' + k).className = k === t
+                    ? 'px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-amber-500 text-white shadow'
+                    : 'px-3.5 py-2 rounded-2xl font-black text-xs sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200';
+            });
+            generateUnitProblem();
+        }
+
+        function generateUnitProblem() {
+            document.getElementById('unitFeedback').classList.add('hidden');
+            document.getElementById('unitAnswerInput').value = '';
+            document.getElementById('unitRuleCard').innerHTML = UNIT_RULES[unitTopic];
+
+            if (unitTopic === 'length') {
+                const m = +(randInt(15, 65) / 10).toFixed(1);
+                unitProblem = { prompt: `${m} m ＝ [ ？ ] cm`, suffix: 'cm', ans: Math.round(m * 100), mult: 100, val: m };
+            } else if (unitTopic === 'volume') {
+                const l = +(randInt(12, 48) / 10).toFixed(1);
+                unitProblem = { prompt: `${l} L ＝ [ ？ ] mL`, suffix: 'mL', ans: Math.round(l * 1000), mult: 1000, val: l };
+            } else if (unitTopic === 'weight') {
+                const g = randInt(2, 8) * 1000 + randInt(1, 9) * 100;
+                unitProblem = { prompt: `${g} g ＝ [ ？ ] kg`, suffix: 'kg', ans: g / 1000, mult: 0.001, val: g };
+            } else if (unitTopic === 'areaVol') {
+                const m2 = randInt(2, 9);
+                unitProblem = { prompt: `${m2} ㎡ ＝ [ ？ ] ㎠`, suffix: '㎠', ans: m2 * 10000, mult: 10000, val: m2 };
+            } else {
+                const min = randInt(2, 5);
+                unitProblem = { prompt: `${min} 分 ＝ [ ？ ] 秒`, suffix: '秒', ans: min * 60, mult: 60, val: min };
+            }
+            renderUnitProblem();
+        }
+
+        function renderUnitProblem() {
+            if (!unitProblem) return generateUnitProblem();
+            document.getElementById('unitQuestionPrompt').textContent = unitProblem.prompt;
+            document.getElementById('unitTargetSuffix').textContent = unitProblem.suffix;
+        }
+
+        function toggleUnitTable() {
+            document.getElementById('unitRuleCard').classList.toggle('hidden');
+        }
+
+        function checkUnitAnswer() {
+            const val = Number(document.getElementById('unitAnswerInput').value);
+            const fb = document.getElementById('unitFeedback');
+            fb.classList.remove('hidden');
+            if (Math.abs(val - unitProblem.ans) < 0.0001) {
+                fb.className = 'p-3 rounded-2xl text-center font-black text-sm bg-emerald-100 text-emerald-800 border-2 border-emerald-300 hanamaru-pop';
+                fb.textContent = `💮 だいせいかい！ ${unitProblem.ans} ${unitProblem.suffix} だね！`;
+                triggerCelebration(`${unitProblem.ans} ${unitProblem.suffix} だいせいかい！`);
+            } else {
+                fb.className = 'p-3 rounded-2xl text-center font-black text-sm bg-rose-100 text-rose-800 border-2 border-rose-300';
+                fb.textContent = `おしい！ 「🪄 単位へんしん表をみる」を押して 0 の数を確かめよう！`;
+            }
+        }
+
+        // ==========================================
+        // 10. 3段階ヒントシステム
+        // ==========================================
+        function showStepHint() {
+            hintStep = Math.min(3, hintStep + 1);
+            document.getElementById('hintStepBadge').textContent = String(hintStep);
+
+            if (appMode === 'hissan') {
+                if (hintStep === 1) {
+                    setOwlSpeech('【ヒント1：どこから計算する？】 筆算は <strong>いちばん右の位（一の位）</strong> から順番にたて1列ずつ計算するよ！（わり算だけは左からだよ）');
+                } else if (hintStep === 2) {
+                    setOwlSpeech('【ヒント2：くり上がり・くり下がり】 たして10をこえたら<strong>すぐ上のポケット</strong>へ！ ひけないときは<strong>上の数字をタップして斜線</strong>を引いて借りてこよう！');
+                } else {
+                    const ans = problem.op === '+' ? +(problem.a + problem.b).toFixed(4)
+                              : problem.op === '-' ? +(problem.a - problem.b).toFixed(4)
+                              : problem.op === '*' ? +(problem.a * problem.b).toFixed(4)
+                              : Math.floor(problem.a / problem.b);
+                    setOwlSpeech(`【ヒント3：ゴールの確認】 この問題の最終的な答え（わり算は商）は <strong>${ans}</strong> になるよ。途中の筆算も埋めて確かめてみよう！`);
+                }
+            } else if (appMode === 'bignum') {
+                if (hintStep === 1) setOwlSpeech('【ヒント1】 求める位の<strong>1つ右の数字</strong>に注目しよう！');
+                else if (hintStep === 2) setOwlSpeech('【ヒント2】 0・1・2・3・4 なら切り捨て（そのまま）、5・6・7・8・9 なら切り上げ（1ふやす）だよ。');
+                else setOwlSpeech(`【ヒント3】 答えは <strong>${Number(bnProblem.ans).toLocaleString()}</strong> になるよ！`);
+            } else if (appMode === 'geometry') {
+                if (hintStep === 1) setOwlSpeech('【ヒント1】 「📖 公式をみる」ボタンを押して、使う公式を確認しよう！');
+                else if (hintStep === 2) setOwlSpeech('【ヒント2】 三角形・台形・ひし形は最後に <strong>÷ 2</strong> を忘れないように気をつけよう！');
+                else setOwlSpeech(`【ヒント3】 計算すると <strong>${geoProblem.ans}${geoProblem.unit}</strong> になるよ！`);
+            } else if (appMode === 'units') {
+                if (hintStep === 1) setOwlSpeech('【ヒント1】 「🪄 単位へんしん表をみる」を押して、1あたりの関係を確認しよう！');
+                else if (hintStep === 2) setOwlSpeech('【ヒント2】 大きい単位から小さい単位に変えるときは、数字が大きくなる（0が増える・小数点が右へ動く）よ！');
+                else setOwlSpeech(`【ヒント3】 <strong>${unitProblem.val} ${unitProblem.mult >= 1 ? '× ' + unitProblem.mult : '÷ ' + Math.round(1 / unitProblem.mult)} ＝ ${unitProblem.ans}</strong> になるよ！`);
+            }
+        }
+
+        // キーボード入力サポート
+        document.addEventListener('keydown', (e) => {
+            if (appMode !== 'hissan') return;
+            if (e.key >= '0' && e.key <= '9') inputDigit(e.key);
+            if (e.key === 'Backspace' || e.key === 'Delete') clearActiveCell();
+            if (e.key === '.') toggleDecimalAtActive();
+        });
+
+        // 初期化
+        window.onload = function () {
+            initGradeTabs();
+            generateNewProblem();
+        };
+    </script>
+</body>
+</html>

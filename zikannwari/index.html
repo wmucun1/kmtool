@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小学校 持ち時数・時間割 自動編成システム</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .cell-selected {
+      outline: 3px solid #2563eb;
+      outline-offset: -3px;
+      background-color: #dbeafe !important;
+      transform: scale(1.03);
+      z-index: 10;
+    }
+    .cell-conflict {
+      background-color: #fee2e2 !important;
+      border: 2px solid #ef4444 !important;
+      color: #b91c1c !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- トップヘッダー -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-blue-600 p-2 rounded-lg">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">小学校 持ち時数・時間割 自動編成システム</h1>
+          <p class="text-xs text-slate-300 hidden sm:block">教育課程特例校・小数点時数・交換授業・非常勤勤務日・TT自動最適化対応</p>
+        </div>
+      </div>
+
+      <!-- アクションボタン群 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="runFullAutoGenerate()" class="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 transition transform active:scale-95 text-sm sm:text-base">
+          <span>✨ 持ち時数＋時間割を一括自動生成</span>
+        </button>
+        <button onclick="copyToSpreadsheet()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-3 py-2.5 rounded-xl shadow flex items-center gap-1.5 transition text-xs sm:text-sm" title="ExcelやGoogleスプレッドシートにそのまま貼り付けられる形式でコピーします">
+          <span>📋 スプレッドシート貼付用コピー</span>
+        </button>
+        <button onclick="resetToDefault()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium px-3 py-2.5 rounded-xl transition text-xs sm:text-sm">
+          リセット
+        </button>
+      </div>
+    </div>
+
+    <!-- ステップナビゲーションタブ -->
+    <div class="bg-slate-800 border-t border-slate-700">
+      <div class="max-w-[1600px] mx-auto px-4 flex overflow-x-auto">
+        <button id="tab-btn-1" onclick="switchTab(1)" class="tab-btn px-4 sm:px-5 py-3 text-xs sm:text-sm font-bold border-b-4 border-blue-500 text-white whitespace-nowrap flex items-center gap-2">
+          <span class="bg-blue-500 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">1</span>
+          1. 学級・教員・勤務条件
+        </button>
+        <button id="tab-btn-2" onclick="switchTab(2)" class="tab-btn px-4 sm:px-5 py-3 text-xs sm:text-sm font-bold border-b-4 border-transparent text-slate-400 hover:text-white whitespace-nowrap flex items-center gap-2">
+          <span class="bg-slate-600 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">2</span>
+          2. 学年別 週あたり教科構成
+        </button>
+        <button id="tab-btn-3" onclick="switchTab(3)" class="tab-btn px-4 sm:px-5 py-3 text-xs sm:text-sm font-bold border-b-4 border-transparent text-slate-400 hover:text-white whitespace-nowrap flex items-center gap-2">
+          <span class="bg-slate-600 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">3</span>
+          3. 持ち時数・担当割り振り表
+        </button>
+        <button id="tab-btn-4" onclick="switchTab(4)" class="tab-btn px-4 sm:px-5 py-3 text-xs sm:text-sm font-bold border-b-4 border-transparent text-slate-400 hover:text-white whitespace-nowrap flex items-center gap-2">
+          <span class="bg-slate-600 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">4</span>
+          4. クラス別・教員別 時間割表
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- トースト通知エリア -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6">
+
+    <!-- =====================================================================
+         TAB 1: 学級・教員・勤務条件
+         ===================================================================== -->
+    <section id="tab-1" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左カラム：学級数設定・初任研・交換授業 -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2">
+              <span class="w-2 h-5 bg-blue-600 rounded-full"></span>
+              学年別 学級数・基本ルール設定
+            </h2>
+
+            <div class="space-y-4">
+              <!-- 学級数設定（初期値：1年1組〜6年1組の全学年1組のみ） -->
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <label class="block text-sm font-bold text-slate-800">学年別の学級数（初期値：全学年1組のみ）</label>
+                  <button onclick="switchTab(2)" class="text-xs font-bold text-blue-600 hover:underline">教科時数へ →</button>
+                </div>
+                <p class="text-xs text-slate-500 mb-3">学級数を変更すると、担任教員（①〜）と時間割枠が自動で増減します。</p>
+                <div id="grade-class-counts-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  <!-- JSで描画 -->
+                </div>
+                <div id="class-summary-badges" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-200">
+                  <!-- JSで描画 -->
+                </div>
+              </div>
+
+              <!-- 初任者配置学級 -->
+              <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                <label class="block text-sm font-bold text-amber-900 mb-1">初任者配置学級（初任研 週5コマ補充対象）</label>
+                <p class="text-xs text-amber-700 mb-2">選択した学級の授業に教務主任・加配・専科を優先配置し、初任者の空き時数を確保します。</p>
+                <select id="setting-shonin" onchange="updateSettings()" class="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                  <!-- JSで動的生成 -->
+                </select>
+              </div>
+
+              <!-- 交換授業・他学年担任の出授業 -->
+              <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <span class="block text-sm font-bold text-indigo-900">交換授業・他学年担任の「出授業」を自動活用</span>
+                    <span class="text-xs text-indigo-700">1年担任の空きコマ（週24〜25コマ）を3〜6年の外国語等に自動充当できます（Tab 3で手動選択も常に可能）</span>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" id="setting-cross-homeroom" checked onchange="updateSettings()" class="sr-only peer">
+                    <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右カラム：動的教員・専科・非常勤ロースター -->
+        <div class="lg:col-span-7">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                  <span class="w-2 h-5 bg-purple-600 rounded-full"></span>
+                  教員・専科・非常勤リスト（追加・削除・勤務条件）
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">人が増えた時は「＋ 教員・専科・非常勤を追加」を押すと自動割り振り・プルダウン・時間割に即反映されます。</p>
+              </div>
+              <button onclick="addNewStaffMember()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow flex items-center gap-1.5 transition">
+                <span>＋ 教員・専科・非常勤を追加</span>
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs">
+                    <th class="py-2.5 px-2 font-bold">番号・役職名</th>
+                    <th class="py-2.5 px-2 font-bold text-center">勤務可能曜日</th>
+                    <th class="py-2.5 px-1.5 font-bold text-center">特支等<br><span class="text-[10px] font-normal">支援コマ</span></th>
+                    <th class="py-2.5 px-1.5 font-bold text-center">持ちコマ<br><span class="text-[10px] font-normal">上限目安</span></th>
+                    <th class="py-2.5 px-2 font-bold">対応可能教科（複数選択可）</th>
+                    <th class="py-2.5 px-1.5 font-bold text-center">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="staff-settings-tbody" class="divide-y divide-slate-100">
+                  <!-- JSで描画 -->
+                </tbody>
+              </table>
+            </div>
+
+            <div class="mt-4 bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs text-slate-600 space-y-1">
+              <p class="font-bold text-slate-700">💡 TT・担当の役職名表示と動的コア設計：</p>
+              <ul class="list-disc list-inside space-y-0.5">
+                <li><strong>役職名つき表示：</strong>設定した「番号・役職名（例：⑩教務主任、⑧児童生徒加配）」が、Tab 3のTTプルダウンやTab 4の時間割セル内にもそのまま分かりやすく表示されます。</li>
+                <li><strong>担任の出授業（1年担任の外国語など）：</strong>Tab 3のプルダウンでどの学年のどの教科にも「①1年1組担任」等の担任を直接指定でき、自クラスの裏番組に専科等が入るよう時間割も自動調整されます。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 2: 学年別 週あたり教科構成
+         ===================================================================== -->
+    <section id="tab-2" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        
+        <!-- ヘッダー＆教育課程プリセット選択 -->
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+              <span class="w-2 h-5 bg-emerald-600 rounded-full"></span>
+              学年別 週あたり教科構成（特例校・小数点時数対応）
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">教育課程プリセットの選択や、学年タブごとの時数微調整が可能です。小数点（例：1.7や2.5）を入力すると自動で隔週コマ（例：図・音、国・総）に変換されます。</p>
+          </div>
+
+          <!-- プリセット切替ボタングループ -->
+          <div class="flex flex-wrap items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+            <span class="text-xs font-bold text-slate-600 px-2">構成プリセット：</span>
+            <button id="preset-btn-shobu" onclick="applyCurriculumPreset('shobu')" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-xs transition">
+              特例校カリキュラム（小数点・総合2.5コマ）
+            </button>
+            <button id="preset-btn-standard" onclick="applyCurriculumPreset('standard')" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-white transition">
+              文科省 標準教育課程
+            </button>
+            <button id="preset-btn-custom" onclick="applyCurriculumPreset('custom')" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-white transition">
+              カスタム編集
+            </button>
+          </div>
+        </div>
+
+        <!-- 学年別サブタブナビゲーション -->
+        <div class="flex flex-wrap items-center gap-1.5 mb-5 border-b border-slate-200 pb-3">
+          <button id="grade-subtab-all" onclick="selectGradeSubTab('all')" class="grade-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white transition">
+            全学年一覧（比較マトリクス）
+          </button>
+          <button id="grade-subtab-1" onclick="selectGradeSubTab('1')" class="grade-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            1年
+          </button>
+          <button id="grade-subtab-2" onclick="selectGradeSubTab('2')" class="grade-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            2年
+          </button>
+          <button id="grade-subtab-3" onclick="selectGradeSubTab('3')" class="grade-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            3年
+          </button>
+          <button id="grade-subtab-4" onclick="selectGradeSubTab('4')" class="grade-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            4年
+          </button>
+          <button id="grade-subtab-5" onclick="selectGradeSubTab('5')" class="grade-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            5年
+          </button>
+          <button id="grade-subtab-6" onclick="selectGradeSubTab('6')" class="grade-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            6年
+          </button>
+        </div>
+
+        <!-- 教科構成テーブル／単一学年詳細ビュー描画エリア -->
+        <div id="grade-curriculum-view">
+          <!-- JSで描画 -->
+        </div>
+
+        <!-- 下部アクションバー -->
+        <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-slate-500">
+            ※ 国語には「書写（週1コマ）」が含まれています（例：1年国語8コマ＝国語7＋書写1として自動展開）。
+          </div>
+          <button onclick="runFullAutoGenerate()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow flex items-center gap-2 text-sm transition">
+            <span>✅ この教科構成で持ち時数と時間割を生成する</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 3: 持ち時数・担当割り振り表（全コマ・全教員プルダウン選択対応）
+         ===================================================================== -->
+    <section id="tab-3" class="hidden space-y-6">
+      
+      <!-- 教員別 持ち時数サマリーカード -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <span class="w-2 h-5 bg-blue-600 rounded-full"></span>
+              全教員 持ち時数・出授業・空きコマ リアルタイム集計表
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">下のプルダウンで主担当やTT担当を変更すると、小数点（0.5コマ）や他学年への出授業も含めて即座に再計算されます。</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="tab3-lock-counter" class="text-xs font-bold text-amber-950 bg-amber-100 border border-amber-400 px-3 py-2 rounded-xl">
+              🔒 固定中: 0コマ
+            </span>
+            <button onclick="unlockAllAssignments()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs border border-slate-300 transition">
+              🔓 固定をすべて解除
+            </button>
+            <button onclick="autoAssignTeachersOnly()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow transition">
+              🎲 固定以外を再割り振り
+            </button>
+          </div>
+        </div>
+
+        <div id="workload-summary-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+
+      <!-- クラス別 コマ割り振りプルダウンテーブル -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <span class="w-2 h-5 bg-indigo-600 rounded-full"></span>
+              クラス別 全教科・担当割り振り表（主担当・TTともに番号＋役職名で選択可能）
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">各授業の「主担当」「TT/補助」をプルダウンで自由に選べます。手動変更したコマは自動で 🔒（ロック）され、再計算時も維持されます。</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="px-2 py-1 rounded bg-slate-100 text-slate-700 font-bold border border-slate-300">自担任</span>
+            <span class="px-2 py-1 rounded bg-amber-100 text-amber-900 font-bold border border-amber-300">他学年担任(出授業)</span>
+            <span class="px-2 py-1 rounded bg-purple-100 text-purple-900 font-bold border border-purple-300">専科・加配・管理職</span>
+            <span class="px-2 py-1 rounded bg-orange-100 text-orange-900 font-bold border border-orange-300">TTあり</span>
+            <span class="px-2.5 py-1 rounded bg-amber-100 text-amber-950 font-black border-2 border-amber-400">🔒 固定中</span>
+            <span class="px-2 py-1 rounded bg-white text-slate-500 font-bold border border-slate-300">🔓 自動</span>
+          </div>
+        </div>
+
+        <!-- 学級フィルタタブ -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-200">
+          <div id="tab3-class-filter" class="flex flex-wrap gap-1.5">
+            <!-- JSで描画 -->
+          </div>
+        </div>
+
+        <div id="assignment-matrix-container" class="space-y-5">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 4: クラス別・教員別 時間割表
+         ===================================================================== -->
+    <section id="tab-4" class="hidden space-y-6">
+
+      <!-- コントロールバー＆エラーアラート -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="generateTimetableFromAssignments()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-sm shadow flex items-center gap-2 transition">
+            <span>🎲 固定(🔒)以外で時間割を再編成</span>
+          </button>
+          <button onclick="unlockAllTimetableCells()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-2 rounded-xl text-xs border border-slate-300 transition">
+            🔓 時間割の固定をすべて解除
+          </button>
+          <span id="timetable-status-badge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800">
+            未配置：0コマ（正常編成）
+          </span>
+          <span id="tab4-lock-counter" class="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+            🔒 時間割固定: 0コマ
+          </span>
+        </div>
+
+        <div class="text-xs text-slate-600 flex flex-wrap items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+          <span class="font-bold text-blue-600">💡 操作ヒント：</span>
+          <span>コマをクリックして別のコマを選ぶと入れ替え＋自動固定（🔒）。コマ右上の <strong>🔒 / 🔓</strong> ボタンで固定切替。</span>
+        </div>
+      </div>
+
+      <!-- 重複エラー警告バナー（エラー時のみ表示） -->
+      <div id="conflict-alert-box" class="hidden bg-red-50 border-l-4 border-red-500 text-red-800 p-4 rounded-xl shadow-sm">
+        <div class="flex items-start gap-3">
+          <svg class="w-5 h-5 text-red-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+          <div>
+            <h3 class="font-bold text-sm">時間割に重複・勤務曜日違反があります</h3>
+            <ul id="conflict-list" class="text-xs mt-1 list-disc list-inside space-y-0.5"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- クラス別時間割グリッド -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2">
+          <span class="w-2 h-5 bg-emerald-600 rounded-full"></span>
+          クラス別 週間時間割（教科名＋番号・役職名表示）
+        </h2>
+        <div id="class-timetables-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+
+      <!-- 全教員（専科・管理職・担任）個人別時間割グリッド -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-2 h-5 bg-purple-600 rounded-full"></span>
+            教員別・専科別 週間時間割（全教員自動連動）
+          </h2>
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer bg-slate-100 px-3 py-1.5 rounded-lg">
+            <input type="checkbox" id="toggle-all-homeroom-tt" checked onchange="renderTimetableTab()" class="rounded text-purple-600">
+            <span>全担任（①〜）の時間割も表示</span>
+          </label>
+        </div>
+        <div id="staff-timetables-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 初期データ定義（全学年1組のみデフォルト・役職名付き表示）
+    // =========================================================================
+    const DAYS = ["月", "火", "水", "木", "金"];
+    const GRADES = ["1", "2", "3", "4", "5", "6"];
+    const CIRCLED_NUMBERS = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭", "⑮", "⑯", "⑰", "⑱", "⑲", "⑳"];
+
+    // 教科マスタ定義
+    const SUBJECTS_META = [
+      { key: "国", label: "国語(書写含)", color: "bg-rose-50 text-rose-800 border-rose-200" },
+      { key: "社", label: "社会", color: "bg-amber-50 text-amber-800 border-amber-200" },
+      { key: "算", label: "算数", color: "bg-blue-50 text-blue-800 border-blue-200" },
+      { key: "理", label: "理科", color: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+      { key: "生", label: "生活", color: "bg-lime-50 text-lime-800 border-lime-200" },
+      { key: "音", label: "音楽", color: "bg-pink-50 text-pink-800 border-pink-200" },
+      { key: "図", label: "図工", color: "bg-purple-50 text-purple-800 border-purple-200" },
+      { key: "家", label: "家庭", color: "bg-orange-50 text-orange-800 border-orange-200" },
+      { key: "体", label: "体育", color: "bg-cyan-50 text-cyan-800 border-cyan-200" },
+      { key: "道", label: "道徳", color: "bg-teal-50 text-teal-800 border-teal-200" },
+      { key: "特", label: "特別活動", color: "bg-slate-100 text-slate-800 border-slate-300" },
+      { key: "総", label: "総合(菖蒲学)", color: "bg-indigo-50 text-indigo-800 border-indigo-200" },
+      { key: "外", label: "外国語(活動)", color: "bg-sky-50 text-sky-800 border-sky-200" },
+      { key: "ク", label: "クラブ・委", color: "bg-violet-50 text-violet-800 border-violet-200" }
+    ];
+
+    // 自動割り振りチェックボックス用の教科リスト
+    const ASSIGNABLE_SUBJECT_TAGS = ["国", "書", "社", "算", "理", "生", "音", "図", "家", "体", "道", "特", "総", "外"];
+
+    const STANDARD_WEEKLY_TOTALS = { "1": 25, "2": 26, "3": 28, "4": 29, "5": 29, "6": 29 };
+
+    // プリセット1：特例校カリキュラム（小数点・総合2.5コマ）
+    const PRESET_SHOBU = {
+      "1": { "国": 8, "社": 0, "算": 4, "理": 0, "生": 3, "音": 2, "図": 2, "家": 0, "体": 3, "道": 1, "特": 1, "総": 0, "外": 0, "ク": 0 },
+      "2": { "国": 8, "社": 0, "算": 5, "理": 0, "生": 3, "音": 2, "図": 2, "家": 0, "体": 3, "道": 1, "特": 1, "総": 0, "外": 0, "ク": 0 },
+      "3": { "国": 4.8, "社": 2, "算": 5, "理": 2.5, "生": 0, "音": 1.7, "図": 1.7, "家": 0, "体": 2.8, "道": 1, "特": 1, "総": 2.5, "外": 1, "ク": 0 },
+      "4": { "国": 4.9, "社": 2.3, "算": 5, "理": 3, "生": 0, "音": 1.7, "図": 1.7, "家": 0, "体": 2.9, "道": 1, "特": 1, "総": 2.5, "外": 1, "ク": 1 },
+      "5": { "国": 3.5, "社": 2.8, "算": 5, "理": 2.5, "生": 0, "音": 1.4, "図": 1.4, "家": 1.5, "体": 2.4, "道": 1, "特": 1, "総": 2.5, "外": 2, "ク": 1 },
+      "6": { "国": 3.3, "社": 3, "算": 5, "理": 2.5, "生": 0, "音": 1.4, "図": 1.4, "家": 1.5, "体": 2.4, "道": 1, "特": 1, "総": 2.5, "外": 2, "ク": 1 }
+    };
+
+    // プリセット2：文科省 標準教育課程
+    const PRESET_STANDARD = {
+      "1": { "国": 9, "社": 0, "算": 4, "理": 0, "生": 3, "音": 2, "図": 2, "家": 0, "体": 3, "道": 1, "特": 1, "総": 0, "外": 0, "ク": 0 },
+      "2": { "国": 9, "社": 0, "算": 5, "理": 0, "生": 3, "音": 2, "図": 2, "家": 0, "体": 3, "道": 1, "特": 1, "総": 0, "外": 0, "ク": 0 },
+      "3": { "国": 7, "社": 2, "算": 5, "理": 3, "生": 0, "音": 2, "図": 2, "家": 0, "体": 3, "道": 1, "特": 1, "総": 1, "外": 1, "ク": 0 },
+      "4": { "国": 7, "社": 2.5, "算": 5, "理": 3, "生": 0, "音": 1.7, "図": 1.8, "家": 0, "体": 3, "道": 1, "特": 1, "総": 1, "外": 1, "ク": 1 },
+      "5": { "国": 5, "社": 2.8, "算": 5, "理": 3, "生": 0, "音": 1.4, "図": 1.4, "家": 1.7, "体": 2.7, "道": 1, "特": 1, "総": 1, "外": 2, "ク": 1 },
+      "6": { "国": 5, "社": 3, "算": 5, "理": 3, "生": 0, "音": 1.4, "図": 1.4, "家": 1.6, "体": 2.6, "道": 1, "特": 1, "総": 1, "外": 2, "ク": 1 }
+    };
+
+    // デフォルト学級数（すべて1組のみ＝1年1組〜6年1組の6学級）
+    const DEFAULT_CLASS_COUNTS = { "1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1 };
+
+    // デフォルト専科・管理職スタッフ（番号＋役職名）
+    const DEFAULT_STAFF = [
+      { id: "⑧", name: "⑧児童生徒加配", days: [true, true, true, true, true], supportHours: 8, maxHours: 18, subjects: ["理", "外", "書", "社"], isTTPreferred: false },
+      { id: "⑨", name: "⑨専科", days: [true, true, true, true, true], supportHours: 5, maxHours: 20, subjects: ["理", "外", "音"], isTTPreferred: false },
+      { id: "⑩", name: "⑩教務主任", days: [true, true, true, true, true], supportHours: 0, maxHours: 21, subjects: ["家", "外", "書", "体"], isTTPreferred: true },
+      { id: "⑪", name: "⑪教頭", days: [true, true, true, true, true], supportHours: 0, maxHours: 4, subjects: ["算", "書", "道"], isTTPreferred: true },
+      { id: "⑫", name: "⑫図工専科", days: [true, false, true, false, true], supportHours: 0, maxHours: 12, subjects: ["図"], isTTPreferred: false },
+      { id: "⑬", name: "⑬音楽専科", days: [false, true, false, true, false], supportHours: 0, maxHours: 8, subjects: ["音"], isTTPreferred: false }
+    ];
+
+    // アプリケーション状態
+    let state = {
+      classCounts: JSON.parse(JSON.stringify(DEFAULT_CLASS_COUNTS)),
+      shoninClass: "なし",
+      crossHomeroomEnabled: true,
+      activePreset: "shobu",
+      activeGradeSubTab: "all",
+      tab3FilterClass: "all",
+      gradeHours: JSON.parse(JSON.stringify(PRESET_SHOBU)),
+      staff: JSON.parse(JSON.stringify(DEFAULT_STAFF)),
+      assignments: {},
+      timetable: {},
+      unplacedCount: 0,
+      selectedCell: null
+    };
+
+    // =========================================================================
+    // 1.5 動的クラス一覧・全教員ロースター取得ヘルパー（すべて番号＋役職名付き）
+    // =========================================================================
+    function getActiveClasses() {
+      const list = [];
+      GRADES.forEach(g => {
+        const count = state.classCounts[g] || 0;
+        for (let i = 1; i <= count; i++) {
+          list.push(`${g}年${i}組`);
+        }
+      });
+      return list;
+    }
+
+    function getAllTeachers() {
+      const classes = getActiveClasses();
+      const homerooms = classes.map((c, idx) => {
+        const numSymbol = CIRCLED_NUMBERS[idx] || `[${idx + 1}]`;
+        const fullName = `${numSymbol}${c}担任`;
+        return {
+          id: `HR_${c}`,
+          shortLabel: fullName, // 番号＋役職名で統一
+          name: fullName,
+          isHomeroom: true,
+          homeroomClass: c,
+          days: [true, true, true, true, true],
+          supportHours: 0,
+          maxHours: 25
+        };
+      });
+
+      const specialists = state.staff.map(st => {
+        const cleanName = st.name.trim() || st.id;
+        return {
+          id: st.id,
+          shortLabel: cleanName, // 「⑩教務主任」「⑧児童生徒加配」など番号＋役職名をそのまま表示
+          name: cleanName,
+          isHomeroom: false,
+          homeroomClass: null,
+          days: st.days,
+          supportHours: st.supportHours,
+          maxHours: st.maxHours,
+          subjects: st.subjects || [],
+          isTTPreferred: st.isTTPreferred || false
+        };
+      });
+
+      return [...homerooms, ...specialists];
+    }
+
+    // =========================================================================
+    // 2. 初期化・タブ切替・通知ユーティリティ
+    // =========================================================================
+    window.onload = function() {
+      renderSettingsTab();
+      renderCurriculumTab();
+      runFullAutoGenerate(true);
+    };
+
+    function switchTab(tabNum) {
+      [1, 2, 3, 4].forEach(n => {
+        document.getElementById(`tab-${n}`).classList.toggle("hidden", n !== tabNum);
+        const btn = document.getElementById(`tab-btn-${n}`);
+        if (n === tabNum) {
+          btn.classList.remove("border-transparent", "text-slate-400");
+          btn.classList.add("border-blue-500", "text-white");
+          btn.querySelector("span").classList.replace("bg-slate-600", "bg-blue-500");
+        } else {
+          btn.classList.add("border-transparent", "text-slate-400");
+          btn.classList.remove("border-blue-500", "text-white");
+          btn.querySelector("span").classList.replace("bg-blue-500", "bg-slate-600");
+        }
+      });
+      if (tabNum === 3) renderWorkloadTab();
+      if (tabNum === 4) renderTimetableTab();
+    }
+
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const bg = type === "success" ? "bg-slate-900 text-white border-emerald-500" : "bg-red-600 text-white border-red-300";
+      toast.className = `${bg} border-l-4 px-4 py-3 rounded-xl shadow-xl text-sm font-bold flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `<span>${type === "success" ? "✅" : "⚠️"}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function resetToDefault() {
+      state.classCounts = JSON.parse(JSON.stringify(DEFAULT_CLASS_COUNTS));
+      state.shoninClass = "なし";
+      state.crossHomeroomEnabled = true;
+      state.activePreset = "shobu";
+      state.activeGradeSubTab = "all";
+      state.tab3FilterClass = "all";
+      state.gradeHours = JSON.parse(JSON.stringify(PRESET_SHOBU));
+      state.staff = JSON.parse(JSON.stringify(DEFAULT_STAFF));
+      renderSettingsTab();
+      renderCurriculumTab();
+      runFullAutoGenerate();
+      showToast("初期設定（全学年1組のみ・役職名付き表示）にリセットして再生成しました");
+    }
+
+    // =========================================================================
+    // 3. TAB 1: 学級・教員・勤務条件
+    // =========================================================================
+    function renderSettingsTab() {
+      const activeClasses = getActiveClasses();
+
+      // 学年別学級数セレクタ
+      const countsGrid = document.getElementById("grade-class-counts-grid");
+      countsGrid.innerHTML = GRADES.map(g => {
+        const cnt = state.classCounts[g];
+        return `
+          <div class="bg-white border border-slate-200 rounded-lg p-2 text-center">
+            <div class="text-xs font-bold text-slate-700 mb-1">${g}年</div>
+            <select onchange="updateGradeClassCount('${g}', this.value)"
+              class="w-full text-center font-black text-xs border border-slate-300 rounded py-1 bg-slate-50 focus:ring-2 focus:ring-blue-500">
+              <option value="0" ${cnt === 0 ? "selected" : ""}>0組</option>
+              <option value="1" ${cnt === 1 ? "selected" : ""}>1組</option>
+              <option value="2" ${cnt === 2 ? "selected" : ""}>2組</option>
+            </select>
+          </div>
+        `;
+      }).join("");
+
+      // 有効学級バッジ
+      const badgeContainer = document.getElementById("class-summary-badges");
+      badgeContainer.innerHTML = activeClasses.map((c, idx) => {
+        const yr = c[0];
+        const slots = buildSlotsFromGradeHours(yr);
+        const isShonin = state.shoninClass === c;
+        const numSymbol = CIRCLED_NUMBERS[idx] || "";
+        return `
+          <div class="border ${isShonin ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white'} rounded-xl p-2 text-center">
+            <div class="text-xs font-bold text-slate-800">${numSymbol}${c} ${isShonin ? '<span class="text-[10px] bg-amber-500 text-white px-1 rounded">初任</span>' : ''}</div>
+            <div class="text-xs font-black text-blue-700 mt-0.5">${slots.length} コマ</div>
+          </div>
+        `;
+      }).join("");
+
+      // 初任者学級セレクトボックス動的更新
+      const shoninSelect = document.getElementById("setting-shonin");
+      if (!activeClasses.includes(state.shoninClass)) {
+        state.shoninClass = "なし";
+      }
+      shoninSelect.innerHTML = `<option value="なし" ${state.shoninClass === "なし" ? "selected" : ""}>なし（初任者配置なし）</option>` +
+        activeClasses.map(c => `<option value="${c}" ${state.shoninClass === c ? "selected" : ""}>${c}</option>`).join("");
+
+      document.getElementById("setting-cross-homeroom").checked = state.crossHomeroomEnabled;
+
+      // 専科・スタッフテーブル描画
+      const tbody = document.getElementById("staff-settings-tbody");
+      tbody.innerHTML = state.staff.map((st, idx) => {
+        const dayCheckboxes = DAYS.map((d, dIdx) => `
+          <label class="inline-flex flex-col items-center cursor-pointer mx-0.5">
+            <span class="text-[10px] text-slate-500">${d}</span>
+            <input type="checkbox" ${st.days[dIdx] ? "checked" : ""} onchange="toggleStaffDay(${idx}, ${dIdx})"
+              class="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500">
+          </label>
+        `).join("");
+
+        const subjectChecks = ASSIGNABLE_SUBJECT_TAGS.map(sub => {
+          const checked = (st.subjects || []).includes(sub);
+          return `
+            <button type="button" onclick="toggleStaffSubject(${idx}, '${sub}')"
+              class="px-1.5 py-0.5 rounded text-[11px] font-bold border transition ${checked ? 'bg-purple-600 text-white border-purple-700' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}">
+              ${sub}
+            </button>
+          `;
+        }).join("");
+
+        return `
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="py-2.5 px-2 whitespace-nowrap">
+              <input type="text" value="${st.name}" onchange="updateStaffName(${idx}, this.value)"
+                class="w-36 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-purple-500">
+            </td>
+            <td class="py-2.5 px-2 text-center whitespace-nowrap">${dayCheckboxes}</td>
+            <td class="py-2.5 px-1.5 text-center">
+              <input type="number" min="0" max="25" step="0.5" value="${st.supportHours}" onchange="updateStaffNumber(${idx}, 'supportHours', this.value)"
+                class="w-14 text-center border border-slate-300 rounded-lg py-1 text-xs font-bold">
+            </td>
+            <td class="py-2.5 px-1.5 text-center">
+              <input type="number" min="1" max="28" step="0.5" value="${st.maxHours}" onchange="updateStaffNumber(${idx}, 'maxHours', this.value)"
+                class="w-14 text-center border border-blue-300 bg-blue-50 rounded-lg py-1 text-xs font-bold text-blue-900">
+            </td>
+            <td class="py-2.5 px-2">
+              <div class="flex flex-wrap gap-1 max-w-[260px]">
+                ${subjectChecks}
+              </div>
+            </td>
+            <td class="py-2.5 px-1.5 text-center">
+              <button onclick="removeStaffMember(${idx})" class="text-slate-400 hover:text-red-600 p-1 rounded transition" title="この教員を削除">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function updateGradeClassCount(grade, val) {
+      state.classCounts[grade] = parseInt(val) || 0;
+      renderSettingsTab();
+      runFullAutoGenerate(true);
+      showToast(`${grade}年の学級数を ${val}組 に変更し、システム全体を再構成しました`);
+    }
+
+    function updateSettings() {
+      state.shoninClass = document.getElementById("setting-shonin").value;
+      state.crossHomeroomEnabled = document.getElementById("setting-cross-homeroom").checked;
+      renderSettingsTab();
+    }
+
+    function addNewStaffMember() {
+      const usedIds = new Set(state.staff.map(s => s.id));
+      let nextSymbol = "⑭";
+      for (let i = 7; i < CIRCLED_NUMBERS.length; i++) {
+        if (!usedIds.has(CIRCLED_NUMBERS[i])) {
+          nextSymbol = CIRCLED_NUMBERS[i];
+          break;
+        }
+      }
+      const uniqueId = usedIds.has(nextSymbol) ? `S_${Date.now().toString().slice(-4)}` : nextSymbol;
+      state.staff.push({
+        id: uniqueId,
+        name: `${nextSymbol}新規専科・講師`,
+        days: [true, true, true, true, true],
+        supportHours: 0,
+        maxHours: 15,
+        subjects: ["理", "外", "書"],
+        isTTPreferred: false
+      });
+      renderSettingsTab();
+      renderWorkloadTab();
+      showToast(`「${nextSymbol}新規専科・講師」を追加しました。勤務曜日・対応教科を設定し「一括自動生成」を押してください。`);
+    }
+
+    function removeStaffMember(idx) {
+      if (state.staff.length <= 1) {
+        showToast("最低1名の専科・管理職スタッフが必要です", "error");
+        return;
+      }
+      const removed = state.staff[idx];
+      state.staff.splice(idx, 1);
+      Object.values(state.assignments).forEach(list => {
+        list.forEach(item => {
+          if (item.mainTeacher === removed.id) item.mainTeacher = "SELF";
+          if (item.ttTeacher === removed.id) item.ttTeacher = "NONE";
+        });
+      });
+      renderSettingsTab();
+      renderWorkloadTab();
+      showToast(`「${removed.name}」を削除し、担当データを更新しました`);
+    }
+
+    function updateStaffName(idx, val) {
+      state.staff[idx].name = val.trim() || state.staff[idx].id;
+      renderWorkloadTab();
+      renderTimetableTab();
+    }
+
+    function toggleStaffDay(staffIdx, dayIdx) {
+      state.staff[staffIdx].days[dayIdx] = !state.staff[staffIdx].days[dayIdx];
+    }
+
+    function updateStaffNumber(staffIdx, field, val) {
+      state.staff[staffIdx][field] = parseFloat(val) || 0;
+    }
+
+    function toggleStaffSubject(staffIdx, sub) {
+      const list = state.staff[staffIdx].subjects || [];
+      const pos = list.indexOf(sub);
+      if (pos === -1) list.push(sub);
+      else list.splice(pos, 1);
+      state.staff[staffIdx].subjects = list;
+      renderSettingsTab();
+    }
+
+    // =========================================================================
+    // 3.5 TAB 2: 学年別 週あたり教科構成
+    // =========================================================================
+    function applyCurriculumPreset(presetName) {
+      state.activePreset = presetName;
+      if (presetName === "shobu") {
+        state.gradeHours = JSON.parse(JSON.stringify(PRESET_SHOBU));
+        showToast("「特例校カリキュラム（小数点・総合2.5コマ）」を読み込みました");
+      } else if (presetName === "standard") {
+        state.gradeHours = JSON.parse(JSON.stringify(PRESET_STANDARD));
+        showToast("「文科省 標準教育課程」を読み込みました");
+      } else {
+        showToast("カスタム編集モードに切り替えました（数値を自由に変更できます）");
+      }
+      renderCurriculumTab();
+      renderSettingsTab();
+    }
+
+    function selectGradeSubTab(gradeKey) {
+      state.activeGradeSubTab = gradeKey;
+      renderCurriculumTab();
+    }
+
+    function updateGradeSubjectHour(grade, subKey, rawVal) {
+      const val = Math.max(0, Math.min(15, parseFloat(rawVal) || 0));
+      state.gradeHours[grade][subKey] = Math.round(val * 10) / 10;
+      state.activePreset = "custom";
+      renderCurriculumTab();
+      renderSettingsTab();
+    }
+
+    function getGradeTotalHours(grade) {
+      const obj = state.gradeHours[grade];
+      const sum = Object.values(obj).reduce((acc, v) => acc + (parseFloat(v) || 0), 0);
+      return Math.round(sum * 10) / 10;
+    }
+
+    function buildSlotsFromGradeHours(grade) {
+      const hrs = JSON.parse(JSON.stringify(state.gradeHours[grade]));
+      const slots = [];
+
+      if (hrs["国"] >= 2) {
+        slots.push("書");
+        hrs["国"] = Math.round((hrs["国"] - 1) * 10) / 10;
+      }
+
+      const fractionals = [];
+      const order = ["国", "社", "算", "理", "生", "図", "家", "体", "音", "外", "道", "総", "特", "ク"];
+
+      order.forEach(sub => {
+        const val = hrs[sub] || 0;
+        const whole = Math.floor(val + 0.001);
+        const frac = Math.round((val - whole) * 10) / 10;
+        for (let i = 0; i < whole; i++) {
+          slots.push(sub);
+        }
+        if (frac > 0.05) {
+          fractionals.push({ sub, frac });
+        }
+      });
+
+      const preferredPairs = [
+        ["図", "音"], ["図", "家"], ["体", "音"],
+        ["国", "総"], ["国", "理"], ["国", "社"]
+      ];
+
+      preferredPairs.forEach(([a, b]) => {
+        const itemA = fractionals.find(f => f.sub === a && f.frac > 0.05);
+        const itemB = fractionals.find(f => f.sub === b && f.frac > 0.05);
+        if (itemA && itemB) {
+          if (itemA.frac + itemB.frac >= 0.7 && itemA.frac + itemB.frac <= 1.35) {
+            slots.push(`${a}・${b}`);
+            itemA.frac = 0;
+            itemB.frac = 0;
+          }
+        }
+      });
+
+      let remList = fractionals.filter(f => f.frac > 0.05).sort((a, b) => b.frac - a.frac);
+      while (remList.length > 0) {
+        if (remList.length === 1) {
+          if (remList[0].frac >= 0.3) slots.push(remList[0].sub);
+          break;
+        }
+        const first = remList[0];
+        const second = remList[1];
+        if (first.frac + second.frac >= 0.75) {
+          slots.push(`${first.sub}・${second.sub}`);
+          remList.splice(0, 2);
+        } else {
+          const third = remList[2];
+          if (third) {
+            slots.push(`${first.sub}・${second.sub}・${third.sub}`);
+            remList.splice(0, 3);
+          } else {
+            slots.push(`${first.sub}・${second.sub}`);
+            remList.splice(0, 2);
+          }
+        }
+      }
+
+      return slots;
+    }
+
+    function renderCurriculumTab() {
+      ["shobu", "standard", "custom"].forEach(p => {
+        const btn = document.getElementById(`preset-btn-${p}`);
+        if (state.activePreset === p) {
+          btn.className = "preset-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-xs transition";
+        } else {
+          btn.className = "preset-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-white transition";
+        }
+      });
+
+      ["all", ...GRADES].forEach(g => {
+        const btn = document.getElementById(`grade-subtab-${g}`);
+        if (state.activeGradeSubTab === g) {
+          btn.className = "grade-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-xs transition";
+        } else {
+          btn.className = "grade-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition";
+        }
+      });
+
+      const viewContainer = document.getElementById("grade-curriculum-view");
+
+      if (state.activeGradeSubTab === "all") {
+        let headerCols = GRADES.map(g => `<th class="py-2.5 px-2 text-center font-bold bg-slate-100 border border-slate-200">${g}年</th>`).join("");
+        let bodyRows = SUBJECTS_META.map(sub => {
+          const tds = GRADES.map(g => {
+            const val = state.gradeHours[g][sub.key];
+            const isZero = val === 0;
+            return `
+              <td class="p-1.5 text-center border border-slate-200 ${isZero ? 'bg-slate-50/60' : 'bg-white'}">
+                <input type="number" min="0" max="15" step="0.1" value="${val}"
+                  onchange="updateGradeSubjectHour('${g}', '${sub.key}', this.value)"
+                  class="w-16 text-center rounded-lg border ${isZero ? 'border-slate-200 text-slate-400 bg-transparent' : 'border-slate-300 text-slate-900 font-bold bg-white'} py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </td>
+            `;
+          }).join("");
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-3 border border-slate-200 font-bold text-xs whitespace-nowrap">
+                <span class="inline-block px-2 py-0.5 rounded border ${sub.color}">${sub.label}</span>
+              </td>
+              ${tds}
+            </tr>
+          `;
+        }).join("");
+
+        const totalTds = GRADES.map(g => {
+          const total = getGradeTotalHours(g);
+          const std = STANDARD_WEEKLY_TOTALS[g];
+          const slotsCount = buildSlotsFromGradeHours(g).length;
+          return `
+            <td class="py-2.5 px-2 text-center border border-slate-200 bg-emerald-50/70">
+              <div class="text-sm font-black text-emerald-900">${total} <span class="text-[10px] font-normal text-slate-500">/ 標準${std}</span></div>
+              <div class="text-[11px] font-bold text-blue-700 mt-0.5">時間割枠: ${slotsCount}コマ</div>
+            </td>
+          `;
+        }).join("");
+
+        const slotPreviewTds = GRADES.map(g => {
+          const slots = buildSlotsFromGradeHours(g);
+          const alternating = slots.filter(s => s.includes("・"));
+          return `
+            <td class="p-2 text-left border border-slate-200 bg-slate-50 align-top">
+              <div class="text-[10px] font-bold text-slate-500 mb-1">自動生成される隔週枠：</div>
+              <div class="flex flex-wrap gap-1">
+                ${alternating.length > 0 ? alternating.map(a => `<span class="px-1.5 py-0.5 bg-indigo-100 text-indigo-800 rounded text-[10px] font-bold">${a}</span>`).join("") : '<span class="text-[10px] text-slate-400">なし（すべて整数）</span>'}
+              </div>
+            </td>
+          `;
+        }).join("");
+
+        viewContainer.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-sm">
+              <thead>
+                <tr>
+                  <th class="py-2.5 px-3 text-left font-bold bg-slate-100 border border-slate-200 w-36">教科・領域</th>
+                  ${headerCols}
+                </tr>
+              </thead>
+              <tbody>
+                ${bodyRows}
+                <tr class="font-bold">
+                  <td class="py-2.5 px-3 border border-slate-200 bg-emerald-100/70 text-emerald-950 text-xs">週合計時数（標準比）</td>
+                  ${totalTds}
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 border border-slate-200 bg-slate-100 text-slate-700 font-bold text-xs">端数・隔週変換結果</td>
+                  ${slotPreviewTds}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else {
+        const g = state.activeGradeSubTab;
+        const total = getGradeTotalHours(g);
+        const std = STANDARD_WEEKLY_TOTALS[g];
+        const slots = buildSlotsFromGradeHours(g);
+
+        const cardsHtml = SUBJECTS_META.map(sub => {
+          const val = state.gradeHours[g][sub.key];
+          return `
+            <div class="border border-slate-200 rounded-xl p-3 bg-white flex items-center justify-between shadow-2xs">
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded border text-xs font-bold ${sub.color}">${sub.label}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input type="number" min="0" max="15" step="0.1" value="${val}"
+                  onchange="updateGradeSubjectHour('${g}', '${sub.key}', this.value)"
+                  class="w-20 text-right font-black text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <span class="text-xs text-slate-500 font-bold">コマ</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        viewContainer.innerHTML = `
+          <div class="space-y-5">
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 class="text-base font-black text-emerald-950">${g}年生の週間教科時数設定</h3>
+                <p class="text-xs text-emerald-800 mt-0.5">入力した時数から、自動的に${slots.length}コマ分の授業枠（隔週ペア含む）を生成します。</p>
+              </div>
+              <div class="flex items-center gap-4">
+                <div class="text-right">
+                  <div class="text-xs text-emerald-700 font-bold">週合計時数 / 標準時数</div>
+                  <div class="text-2xl font-black text-emerald-900">${total} <span class="text-sm font-normal">/ ${std} コマ</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              ${cardsHtml}
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+              <div class="text-xs font-bold text-slate-700 mb-2">この設定から自動展開される時間割コマ一覧（計 ${slots.length} コマ）：</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${slots.map(s => `<span class="px-2.5 py-1 rounded-lg text-xs font-bold border ${s.includes('・') ? 'bg-indigo-100 text-indigo-900 border-indigo-300' : 'bg-white text-slate-800 border-slate-300'}">${s}</span>`).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 4. 動的コア：持ちコマ・担当の自動最適割り振りエンジン
+    // =========================================================================
+    function runFullAutoGenerate(isInitial = false) {
+      autoAssignTeachersOnly(true);
+      generateTimetableFromAssignments(true);
+      if (!isInitial) {
+        switchTab(3);
+        showToast("全教員の持ち時数・担当割り振りと時間割の自動編成が完了しました！");
+      }
+    }
+
+    function unlockAllAssignments() {
+      Object.values(state.assignments).forEach(list => {
+        list.forEach(item => item.locked = false);
+      });
+      renderWorkloadTab();
+      showToast("すべての手動固定（🔒）を解除しました");
+    }
+
+    function autoAssignTeachersOnly(silent = false) {
+      const activeClasses = getActiveClasses();
+      const newAssignments = {};
+
+      // 1. 既存のロック済みスロットを保持しつつスロットリストを再構築
+      activeClasses.forEach(c => {
+        const yr = c[0];
+        const subs = buildSlotsFromGradeHours(yr);
+        const prevList = state.assignments[c] || [];
+
+        newAssignments[c] = subs.map((sub, i) => {
+          const prev = prevList[i];
+          if (prev && prev.sub === sub && prev.locked) {
+            return { ...prev };
+          }
+          return {
+            id: `${c}-${i}`,
+            sub: sub,
+            mainTeacher: "SELF",
+            ttTeacher: "NONE",
+            locked: false
+          };
+        });
+      });
+
+      // 2. 各スタッフの残りキャパシティ計算
+      const remCap = {};
+      state.staff.forEach(st => {
+        remCap[st.id] = Math.max(0, st.maxHours - st.supportHours);
+      });
+
+      activeClasses.forEach(c => {
+        newAssignments[c].forEach(item => {
+          if (!item.locked) return;
+          const weight = item.sub.includes("・") ? 0.5 : 1.0;
+          if (remCap[item.mainTeacher] !== undefined) remCap[item.mainTeacher] -= weight;
+          if (remCap[item.ttTeacher] !== undefined) remCap[item.ttTeacher] -= 1.0;
+        });
+      });
+
+      function pickBestStaffForSubject(subKey, neededWeight = 1.0, preferLowDays = false) {
+        const candidates = state.staff.filter(st => {
+          const canTeach = (st.subjects || []).includes(subKey);
+          return canTeach && (remCap[st.id] >= neededWeight - 0.01);
+        });
+        if (candidates.length === 0) return null;
+
+        candidates.sort((a, b) => {
+          if (preferLowDays) {
+            const daysA = a.days.filter(Boolean).length;
+            const daysB = b.days.filter(Boolean).length;
+            if (daysA !== daysB) return daysA - daysB;
+          }
+          return remCap[b.id] - remCap[a.id];
+        });
+        return candidates[0];
+      }
+
+      // 3. 優先順位に従って未ロックのコマを自動割り振り
+      const orderedClasses = [...activeClasses].sort((a, b) => {
+        if (a === state.shoninClass) return -1;
+        if (b === state.shoninClass) return 1;
+        return parseInt(b[0]) - parseInt(a[0]);
+      });
+
+      const prioritySubjects = ["図", "音", "家", "理", "外", "書"];
+
+      prioritySubjects.forEach(targetSub => {
+        orderedClasses.forEach(c => {
+          newAssignments[c].forEach(item => {
+            if (item.locked || item.mainTeacher !== "SELF") return;
+
+            if (item.sub === targetSub) {
+              const isPartTimeSub = (targetSub === "図" || targetSub === "音");
+              const staff = pickBestStaffForSubject(targetSub, 1.0, isPartTimeSub);
+              if (staff) {
+                item.mainTeacher = staff.id;
+                remCap[staff.id] -= 1.0;
+              }
+            } else if (item.sub.includes("・")) {
+              const parts = item.sub.split("・");
+              if (parts.includes(targetSub)) {
+                const isPartTimeSub = (targetSub === "図" || targetSub === "音");
+                const staff = pickBestStaffForSubject(targetSub, 0.5, isPartTimeSub);
+                if (staff) {
+                  item.mainTeacher = staff.id;
+                  remCap[staff.id] -= 0.5;
+                }
+              }
+            }
+          });
+        });
+      });
+
+      // 他学年担任（1年担任の外国語など）の出授業活用
+      if (state.crossHomeroomEnabled && activeClasses.includes("1年1組")) {
+        let hr1Hours = 0;
+        newAssignments["1年1組"].forEach(item => {
+          if (item.mainTeacher === "SELF" || item.mainTeacher === "HR_1年1組") hr1Hours += 1;
+        });
+
+        if (hr1Hours <= 22) {
+          ["3年1組", "4年1組", "5年1組", "6年1組"].forEach(c => {
+            if (!newAssignments[c] || hr1Hours >= 23) return;
+            newAssignments[c].forEach(item => {
+              if (!item.locked && item.sub === "外" && item.mainTeacher === "SELF" && hr1Hours < 23) {
+                item.mainTeacher = "HR_1年1組";
+                hr1Hours += 1;
+              }
+            });
+          });
+        }
+      }
+
+      // 教務主任・教頭等のTTサポート（1・2年体育・算数など）
+      ["1年1組", "2年1組"].forEach(c => {
+        if (!newAssignments[c]) return;
+        newAssignments[c].forEach(item => {
+          if (!item.locked && item.sub === "体" && item.ttTeacher === "NONE") {
+            const ttStaff = state.staff.find(st => st.isTTPreferred && (st.subjects || []).includes("体") && remCap[st.id] >= 1.0);
+            if (ttStaff) {
+              item.ttTeacher = ttStaff.id;
+              remCap[ttStaff.id] -= 1.0;
+            }
+          }
+        });
+      });
+
+      // 教頭等の算数TTサポート
+      activeClasses.forEach(c => {
+        if (!newAssignments[c]) return;
+        newAssignments[c].forEach(item => {
+          if (!item.locked && item.sub === "算" && item.ttTeacher === "NONE") {
+            const mathTtStaff = state.staff.find(st => st.id === "⑪" && st.isTTPreferred && (st.subjects || []).includes("算") && remCap[st.id] >= 1.0);
+            if (mathTtStaff) {
+              item.ttTeacher = mathTtStaff.id;
+              remCap[mathTtStaff.id] -= 1.0;
+            }
+          }
+        });
+      });
+
+      state.assignments = newAssignments;
+      renderWorkloadTab();
+      if (!silent) {
+        showToast("現在の教員ロースターと条件から持ち時数を自動最適割り振りしました");
+      }
+    }
+
+    // =========================================================================
+    // 5. TAB 3: 持ち時数・担当割り振り表（全教科・全教員プルダウン）
+    // =========================================================================
+    function calculateWorkloads() {
+      const activeClasses = getActiveClasses();
+      const allTeachers = getAllTeachers();
+      const stats = {};
+
+      allTeachers.forEach(t => {
+        stats[t.id] = {
+          ...t,
+          teaching: t.supportHours || 0,
+          outgoing: 0,
+          isShonin: t.isHomeroom && state.shoninClass === t.homeroomClass
+        };
+      });
+
+      activeClasses.forEach(c => {
+        const hrId = `HR_${c}`;
+        (state.assignments[c] || []).forEach(item => {
+          const isSplit = item.sub.includes("・");
+
+          if (item.mainTeacher === "SELF") {
+            if (stats[hrId]) stats[hrId].teaching += 1.0;
+          } else {
+            const targetId = item.mainTeacher;
+            if (stats[targetId]) {
+              if (isSplit && !targetId.startsWith("HR_")) {
+                stats[targetId].teaching += 0.5;
+                if (stats[hrId]) stats[hrId].teaching += 0.5;
+              } else {
+                stats[targetId].teaching += 1.0;
+                if (stats[targetId].isHomeroom && targetId !== hrId) {
+                  stats[targetId].outgoing += 1.0;
+                }
+              }
+            }
+          }
+
+          if (item.ttTeacher && item.ttTeacher !== "NONE" && stats[item.ttTeacher]) {
+            stats[item.ttTeacher].teaching += 1.0;
+            if (stats[item.ttTeacher].isHomeroom && item.ttTeacher !== hrId) {
+              stats[item.ttTeacher].outgoing += 1.0;
+            }
+          }
+        });
+      });
+
+      return stats;
+    }
+
+    function renderWorkloadTab() {
+      const activeClasses = getActiveClasses();
+      const allTeachers = getAllTeachers();
+      const stats = calculateWorkloads();
+      const summaryGrid = document.getElementById("workload-summary-grid");
+
+      // 1. 全教員持ち時数カード描画
+      let cardsHtml = "";
+      allTeachers.forEach(t => {
+        const s = stats[t.id];
+        const teach = Math.round(s.teaching * 10) / 10;
+        const outgoing = Math.round(s.outgoing * 10) / 10;
+
+        if (t.isHomeroom) {
+          const free = Math.round((28 - teach) * 10) / 10;
+          const highlight = s.isShonin ? "border-amber-400 bg-amber-50/60" : (outgoing > 0 ? "border-indigo-300 bg-indigo-50/40" : "border-slate-200 bg-white");
+          cardsHtml += `
+            <div class="border ${highlight} rounded-xl p-3 shadow-xs">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-slate-800 truncate">${s.name}</span>
+                ${s.isShonin ? '<span class="text-[10px] bg-amber-500 text-white px-1.5 py-0.5 rounded font-bold shrink-0">初任</span>' : ''}
+              </div>
+              <div class="mt-2 flex items-baseline justify-between">
+                <div>
+                  <span class="text-xl font-black text-slate-900">${teach}</span>
+                  <span class="text-xs text-slate-500">コマ</span>
+                </div>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">空き ${free}</span>
+              </div>
+              ${outgoing > 0 ? `<div class="mt-1 text-[10px] font-bold text-indigo-700">※うち他学年出授業: ${outgoing}コマ</div>` : ''}
+            </div>
+          `;
+        } else {
+          const isOver = teach > s.maxHours;
+          cardsHtml += `
+            <div class="border ${isOver ? 'border-red-400 bg-red-50' : 'border-purple-200 bg-purple-50/40'} rounded-xl p-3 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-purple-950 truncate">${s.name}</span>
+              </div>
+              <div class="mt-2 flex items-baseline justify-between">
+                <div>
+                  <span class="text-xl font-black ${isOver ? 'text-red-600' : 'text-purple-700'}">${teach}</span>
+                  <span class="text-xs text-slate-500">/ 上限${s.maxHours}</span>
+                </div>
+                ${s.supportHours > 0 ? `<span class="text-[10px] text-slate-500">(支援${s.supportHours}含)</span>` : ''}
+              </div>
+            </div>
+          `;
+        }
+      });
+      summaryGrid.innerHTML = cardsHtml;
+
+      // 2. 学級フィルタボタン描画
+      const filterBar = document.getElementById("tab3-class-filter");
+      if (state.tab3FilterClass !== "all" && !activeClasses.includes(state.tab3FilterClass)) {
+        state.tab3FilterClass = "all";
+      }
+      filterBar.innerHTML = [
+        `<button onclick="setTab3Filter('all')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${state.tab3FilterClass === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">全学級を表示</button>`,
+        ...activeClasses.map(c => `
+          <button onclick="setTab3Filter('${c}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${state.tab3FilterClass === c ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${c}</button>
+        `)
+      ].join("");
+
+      // 3. クラス別プルダウン割り振りカード群描画（主担当・TTともに番号＋役職名を明記）
+      const targetClasses = state.tab3FilterClass === "all" ? activeClasses : [state.tab3FilterClass];
+      const matrixContainer = document.getElementById("assignment-matrix-container");
+
+      const buildMainOptionsHtml = (currentClass, selectedVal) => {
+        let html = `<option value="SELF" ${selectedVal === "SELF" ? "selected" : ""}>自担任（${currentClass}）</option>`;
+        html += `<optgroup label="── 専科・加配・管理職 ──">`;
+        allTeachers.filter(t => !t.isHomeroom).forEach(t => {
+          html += `<option value="${t.id}" ${selectedVal === t.id ? "selected" : ""}>${t.name}</option>`;
+        });
+        html += `</optgroup>`;
+        html += `<optgroup label="── 他学級担任（出授業・交換） ──">`;
+        allTeachers.filter(t => t.isHomeroom && t.homeroomClass !== currentClass).forEach(t => {
+          html += `<option value="${t.id}" ${selectedVal === t.id ? "selected" : ""}>${t.name}（出授業）</option>`;
+        });
+        html += `</optgroup>`;
+        return html;
+      };
+
+      const buildTtOptionsHtml = (selectedVal) => {
+        let html = `<option value="NONE" ${selectedVal === "NONE" ? "selected" : ""}>TTなし</option>`;
+        allTeachers.forEach(t => {
+          html += `<option value="${t.id}" ${selectedVal === t.id ? "selected" : ""}>TT: ${t.name}</option>`;
+        });
+        return html;
+      };
+
+      matrixContainer.innerHTML = targetClasses.map(c => {
+        const items = state.assignments[c] || [];
+        const hrStat = stats[`HR_${c}`];
+
+        const slotCards = items.map((item, idx) => {
+          const isSelf = item.mainTeacher === "SELF";
+          const isCrossHr = item.mainTeacher.startsWith("HR_");
+          const hasTT = item.ttTeacher && item.ttTeacher !== "NONE";
+          const isLocked = Boolean(item.locked);
+
+          let cardStyle = "bg-white border-slate-200";
+          if (hasTT) cardStyle = "bg-orange-50/70 border-orange-300";
+          else if (isCrossHr) cardStyle = "bg-amber-50/80 border-amber-300";
+          else if (!isSelf) cardStyle = "bg-purple-50/70 border-purple-300";
+
+          if (isLocked) {
+            cardStyle += " ring-2 ring-amber-400 border-amber-500 shadow-sm";
+          }
+
+          const lockBtnHtml = isLocked
+            ? `<button onclick="toggleAssignmentLock('${c}', ${idx})"
+                title="クリックで固定解除（🔓 自動へ切替）"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-black bg-amber-400 hover:bg-amber-500 text-amber-950 border border-amber-600 shadow-2xs transition cursor-pointer">
+                <span class="text-xs leading-none">🔒</span><span>固定中</span>
+              </button>`
+            : `<button onclick="toggleAssignmentLock('${c}', ${idx})"
+                title="クリックで手動固定（🔒 固定中へ切替）"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 border border-slate-300 transition cursor-pointer">
+                <span class="text-xs leading-none">🔓</span><span>自動</span>
+              </button>`;
+
+          return `
+            <div class="border ${cardStyle} rounded-xl p-2 flex flex-col gap-1.5 transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-black text-slate-900 bg-white/95 px-2 py-0.5 rounded border border-slate-300">${item.sub}</span>
+                ${lockBtnHtml}
+              </div>
+
+              <!-- 主担当プルダウン（番号＋役職名） -->
+              <select onchange="updateSlotTeacher('${c}', ${idx}, 'mainTeacher', this.value)"
+                class="w-full text-[11px] font-bold rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-slate-800 focus:ring-2 focus:ring-blue-500">
+                ${buildMainOptionsHtml(c, item.mainTeacher)}
+              </select>
+
+              <!-- TT/補助担当プルダウン（番号＋役職名） -->
+              <select onchange="updateSlotTeacher('${c}', ${idx}, 'ttTeacher', this.value)"
+                class="w-full text-[11px] font-medium rounded-lg border ${hasTT ? 'border-orange-400 bg-orange-100/80 text-orange-950 font-bold' : 'border-slate-200 bg-slate-50 text-slate-500'} px-1.5 py-0.5 focus:ring-2 focus:ring-orange-500">
+                ${buildTtOptionsHtml(item.ttTeacher)}
+              </select>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/60">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-black text-slate-900">${c}</span>
+                <span class="text-xs text-slate-500">（全${items.length}コマ）</span>
+              </div>
+              <span class="text-xs font-bold bg-white border border-slate-200 px-3 py-1 rounded-full text-slate-700">
+                ${c}担任 持ち時数：<strong class="text-blue-700 text-sm">${Math.round(hrStat.teaching * 10) / 10}</strong> コマ
+              </span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-2">
+              ${slotCards}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // 固定コマ数の集計バッジ更新
+      let lockedCount = 0;
+      activeClasses.forEach(c => {
+        (state.assignments[c] || []).forEach(item => {
+          if (item.locked) lockedCount++;
+        });
+      });
+      const lockCounterEl = document.getElementById("tab3-lock-counter");
+      if (lockCounterEl) {
+        lockCounterEl.textContent = `🔒 固定中: ${lockedCount}コマ`;
+      }
+    }
+
+    function setTab3Filter(val) {
+      state.tab3FilterClass = val;
+      renderWorkloadTab();
+    }
+
+    function updateSlotTeacher(className, idx, field, val) {
+      state.assignments[className][idx][field] = val;
+      state.assignments[className][idx].locked = true;
+      renderWorkloadTab();
+      showToast(`${className}の「${state.assignments[className][idx].sub}」を変更し、🔒 固定中にしました`);
+    }
+
+    function toggleAssignmentLock(className, idx) {
+      const item = state.assignments[className][idx];
+      item.locked = !item.locked;
+      renderWorkloadTab();
+      showToast(
+        item.locked
+          ? `🔒 ${className}の「${item.sub}」を固定しました`
+          : `🔓 ${className}の「${item.sub}」の固定を解除しました`
+      );
+    }
+
+    // =========================================================================
+    // 6. TAB 4: 時間割自動編成エンジン
+    // =========================================================================
+    function getEffectiveTeachersForSlot(className, item) {
+      const list = [];
+      const hrId = `HR_${className}`;
+      const isSplit = item.sub.includes("・");
+
+      if (item.mainTeacher === "SELF") {
+        list.push(hrId);
+      } else {
+        list.push(item.mainTeacher);
+        if (isSplit && !item.mainTeacher.startsWith("HR_")) {
+          list.push(hrId);
+        }
+      }
+
+      if (item.ttTeacher && item.ttTeacher !== "NONE") {
+        list.push(item.ttTeacher);
+      }
+      return [...new Set(list)];
+    }
+
+    function generateTimetableFromAssignments(silent = false) {
+      const activeClasses = getActiveClasses();
+      const allTeachers = getAllTeachers();
+      const teacherDaysMap = {};
+      allTeachers.forEach(t => { teacherDaysMap[t.id] = t.days; });
+
+      const userLockedCells = {};
+      activeClasses.forEach(c => {
+        userLockedCells[c] = [];
+        for (let d = 0; d < 5; d++) {
+          for (let p = 0; p < 6; p++) {
+            const cell = state.timetable[c]?.[d]?.[p];
+            if (cell && cell.sub !== "×" && cell.userLocked) {
+              userLockedCells[c].push({ d, p, cell: { ...cell } });
+            }
+          }
+        }
+      });
+
+      let bestGrid = null;
+      let minUnplaced = 999;
+
+      for (let attempt = 0; attempt < 300; attempt++) {
+        const grid = {};
+        const busy = {};
+
+        activeClasses.forEach(c => {
+          grid[c] = Array.from({ length: 5 }, () => Array(6).fill(null));
+        });
+        allTeachers.forEach(t => {
+          busy[t.id] = Array.from({ length: 5 }, () => Array(6).fill(null));
+        });
+
+        // 0. ユーザーが時間割上で直接固定（🔒）したセルを最優先で配置
+        activeClasses.forEach(c => {
+          (userLockedCells[c] || []).forEach(({ d, p, cell }) => {
+            grid[c][d][p] = { ...cell, userLocked: true };
+            getEffectiveTeachersForSlot(c, cell).forEach(tid => {
+              if (busy[tid]) busy[tid][d][p] = c;
+            });
+          });
+        });
+
+        // 1. 学年ごとの標準下校・固定枠ロック
+        activeClasses.forEach(c => {
+          const yr = parseInt(c[0]);
+          const items = state.assignments[c] || [];
+          const totalItems = items.length;
+
+          if (yr === 1) {
+            for (let d = 0; d < 5; d++) {
+              if (!grid[c][d][5]) grid[c][d][5] = { sub: "×", mainTeacher: "", ttTeacher: "NONE", locked: true };
+            }
+            if (totalItems <= 24 && !grid[c][4][4]) {
+              grid[c][4][4] = { sub: "×", mainTeacher: "", ttTeacher: "NONE", locked: true };
+            }
+          } else if (yr === 2) {
+            for (let d = 0; d < 5; d++) {
+              if (!grid[c][d][5]) grid[c][d][5] = { sub: "×", mainTeacher: "", ttTeacher: "NONE", locked: true };
+            }
+          } else if (yr === 3) {
+            [0, 1, 2, 4].forEach(d => {
+              if (!grid[c][d][5]) grid[c][d][5] = { sub: "×", mainTeacher: "", ttTeacher: "NONE", locked: true };
+            });
+            if (!grid[c][3][5]) {
+              const shobuItem = items.find(x => x.sub === "総") || { sub: "総", mainTeacher: "SELF", ttTeacher: "NONE" };
+              grid[c][3][5] = { ...shobuItem, locked: true };
+              getEffectiveTeachersForSlot(c, shobuItem).forEach(tid => { if (busy[tid]) busy[tid][3][5] = c; });
+            }
+          } else {
+            [0, 4].forEach(d => {
+              if (!grid[c][d][5]) grid[c][d][5] = { sub: "×", mainTeacher: "", ttTeacher: "NONE", locked: true };
+            });
+            if (!grid[c][2][5]) {
+              const clubSub = yr === 4 ? "ク" : "ク・委";
+              const clubItem = items.find(x => x.sub === "ク" || x.sub.includes("ク")) || { sub: clubSub, mainTeacher: "SELF", ttTeacher: "NONE" };
+              grid[c][2][5] = { ...clubItem, locked: true };
+              getEffectiveTeachersForSlot(c, clubItem).forEach(tid => { if (busy[tid]) busy[tid][2][5] = c; });
+            }
+            if (!grid[c][3][5]) {
+              const shobuItem = items.find(x => x.sub === "総") || { sub: "総", mainTeacher: "SELF", ttTeacher: "NONE" };
+              grid[c][3][5] = { ...shobuItem, locked: true };
+              getEffectiveTeachersForSlot(c, shobuItem).forEach(tid => { if (busy[tid]) busy[tid][3][5] = c; });
+            }
+          }
+        });
+
+        // 未配置コマリスト作成
+        const remaining = {};
+        activeClasses.forEach(c => {
+          const list = JSON.parse(JSON.stringify(state.assignments[c] || []));
+          for (let d = 0; d < 5; d++) {
+            for (let p = 0; p < 6; p++) {
+              const cell = grid[c][d][p];
+              if (cell && cell.sub !== "×") {
+                const idx = list.findIndex(x => x.sub === cell.sub);
+                if (idx !== -1) list.splice(idx, 1);
+              }
+            }
+          }
+
+          list.sort((a, b) => {
+            const score = (x) => {
+              if (x.mainTeacher.startsWith("HR_")) return 0;
+              const st = state.staff.find(s => s.id === x.mainTeacher);
+              if (st && st.days.filter(Boolean).length <= 3) return 1;
+              if (x.mainTeacher !== "SELF" || (x.ttTeacher && x.ttTeacher !== "NONE")) return 2;
+              if (x.sub.includes("体")) return 3;
+              return 4 + Math.random();
+            };
+            return score(a) - score(b);
+          });
+          remaining[c] = list;
+        });
+
+        // 2. スロット探索配置
+        let unplaced = 0;
+        activeClasses.forEach(c => {
+          remaining[c].forEach(lesson => {
+            const effTeachers = getEffectiveTeachersForSlot(c, lesson);
+            let placed = false;
+
+            const slots = [];
+            for (let d = 0; d < 5; d++) {
+              for (let p = 0; p < 6; p++) {
+                slots.push({ d, p });
+              }
+            }
+            slots.sort(() => Math.random() - 0.5);
+
+            for (const { d, p } of slots) {
+              if (grid[c][d][p] !== null) continue;
+              if (grid[c][d].some(x => x && x.sub === lesson.sub)) continue;
+
+              let conflict = false;
+              for (const tid of effTeachers) {
+                if (teacherDaysMap[tid] && !teacherDaysMap[tid][d]) conflict = true;
+                if (busy[tid] && busy[tid][d][p] !== null) conflict = true;
+              }
+
+              if (lesson.sub.includes("体")) {
+                const peCount = activeClasses.filter(oc => grid[oc][d][p] && grid[oc][d][p].sub.includes("体")).length;
+                if (peCount >= 2) conflict = true;
+              }
+
+              if (!conflict) {
+                grid[c][d][p] = { ...lesson, locked: false, userLocked: false };
+                effTeachers.forEach(tid => { if (busy[tid]) busy[tid][d][p] = c; });
+                placed = true;
+                break;
+              }
+            }
+            if (!placed) unplaced++;
+          });
+        });
+
+        if (unplaced < minUnplaced) {
+          minUnplaced = unplaced;
+          bestGrid = grid;
+          if (unplaced === 0) break;
+        }
+      }
+
+      state.timetable = bestGrid;
+      state.unplacedCount = minUnplaced;
+      state.selectedCell = null;
+      renderTimetableTab();
+
+      if (!silent) {
+        if (minUnplaced === 0) {
+          showToast("固定(🔒)枠を維持したまま、全教員の出授業・勤務日・重複をクリアして時間割を編成しました！");
+        } else {
+          showToast(`時間割を再編成しました（未配置：${minUnplaced}コマ）`, "error");
+        }
+      }
+    }
+
+    function unlockAllTimetableCells() {
+      const activeClasses = getActiveClasses();
+      activeClasses.forEach(c => {
+        for (let d = 0; d < 5; d++) {
+          for (let p = 0; p < 6; p++) {
+            const cell = state.timetable[c]?.[d]?.[p];
+            if (cell && cell.userLocked) {
+              cell.userLocked = false;
+            }
+          }
+        }
+      });
+      renderTimetableTab();
+      showToast("時間割上の手動固定（🔒）をすべて解除しました");
+    }
+
+    function toggleTimetableCellLock(event, className, d, p) {
+      event.stopPropagation();
+      const cell = state.timetable[className]?.[d]?.[p];
+      if (!cell || cell.sub === "×") return;
+      cell.userLocked = !cell.userLocked;
+      renderTimetableTab();
+      showToast(
+        cell.userLocked
+          ? `🔒 ${className} ${DAYS[d]}${p + 1}限「${cell.sub}」を時間割上に固定しました`
+          : `🔓 ${className} ${DAYS[d]}${p + 1}限「${cell.sub}」の固定を解除しました`
+      );
+    }
+
+    // =========================================================================
+    // 7. 時間割の描画・スワップ・リアルタイム重複検証（番号＋役職名表示）
+    // =========================================================================
+    function formatSlotTeacherLabel(cell, allTeachers) {
+      if (!cell) return "";
+      const hasMain = cell.mainTeacher && cell.mainTeacher !== "SELF";
+      const hasTT = cell.ttTeacher && cell.ttTeacher !== "NONE";
+      if (!hasMain && !hasTT) return "";
+
+      const parts = [];
+      if (hasMain) {
+        const tObj = allTeachers.find(t => t.id === cell.mainTeacher);
+        parts.push(tObj ? tObj.name : cell.mainTeacher);
+      } else if (hasTT) {
+        parts.push("担");
+      }
+
+      if (hasTT) {
+        const ttObj = allTeachers.find(t => t.id === cell.ttTeacher);
+        parts.push("+ " + (ttObj ? ttObj.name : cell.ttTeacher));
+      }
+      return parts.join(" ");
+    }
+
+    function validateTimetable() {
+      const conflicts = [];
+      const conflictCells = new Set();
+      const activeClasses = getActiveClasses();
+      const allTeachers = getAllTeachers();
+      const teacherMap = {};
+      allTeachers.forEach(t => { teacherMap[t.id] = t; });
+
+      for (let d = 0; d < 5; d++) {
+        for (let p = 0; p < 6; p++) {
+          const teacherUsage = {};
+
+          activeClasses.forEach(c => {
+            const cell = state.timetable[c]?.[d]?.[p];
+            if (!cell || cell.sub === "×") return;
+
+            const effTeachers = getEffectiveTeachersForSlot(c, cell);
+            effTeachers.forEach(tid => {
+              const tObj = teacherMap[tid];
+              if (!tObj) return;
+
+              if (tObj.days && !tObj.days[d]) {
+                conflicts.push(`${DAYS[d]}曜${p + 1}校時：${c}の「${cell.sub}」に割り当てられた ${tObj.name} は勤務日外です。`);
+                conflictCells.add(`${c}-${d}-${p}`);
+              }
+
+              if (!teacherUsage[tid]) teacherUsage[tid] = [];
+              teacherUsage[tid].push(c);
+            });
+          });
+
+          Object.entries(teacherUsage).forEach(([tid, clsList]) => {
+            if (clsList.length > 1) {
+              const tName = teacherMap[tid]?.name || tid;
+              conflicts.push(`${DAYS[d]}曜${p + 1}校時：${tName} が「${clsList.join(" と ")}」で同時に重複しています。`);
+              clsList.forEach(c => conflictCells.add(`${c}-${d}-${p}`));
+            }
+          });
+        }
+      }
+
+      return { conflicts, conflictCells };
+    }
+
+    function renderTimetableTab() {
+      const activeClasses = getActiveClasses();
+      const allTeachers = getAllTeachers();
+      const { conflicts, conflictCells } = validateTimetable();
+
+      const statusBadge = document.getElementById("timetable-status-badge");
+      if (state.unplacedCount === 0 && conflicts.length === 0) {
+        statusBadge.className = "text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800";
+        statusBadge.textContent = "✅ 正常編成（重複なし・未配置 0コマ）";
+      } else {
+        statusBadge.className = "text-xs font-bold px-3 py-1.5 rounded-full bg-red-100 text-red-800";
+        statusBadge.textContent = `⚠️ 要確認（重複 ${conflicts.length}件 / 未配置 ${state.unplacedCount}コマ）`;
+      }
+
+      const alertBox = document.getElementById("conflict-alert-box");
+      const conflictList = document.getElementById("conflict-list");
+      if (conflicts.length > 0) {
+        alertBox.classList.remove("hidden");
+        conflictList.innerHTML = conflicts.map(msg => `<li>${msg}</li>`).join("");
+      } else {
+        alertBox.classList.add("hidden");
+      }
+
+      let ttLockedCount = 0;
+      activeClasses.forEach(c => {
+        for (let d = 0; d < 5; d++) {
+          for (let p = 0; p < 6; p++) {
+            if (state.timetable[c]?.[d]?.[p]?.userLocked) ttLockedCount++;
+          }
+        }
+      });
+      const ttLockCounterEl = document.getElementById("tab4-lock-counter");
+      if (ttLockCounterEl) {
+        ttLockCounterEl.textContent = `🔒 時間割固定: ${ttLockedCount}コマ`;
+      }
+
+      // 1. クラス別時間割描画
+      const classGrid = document.getElementById("class-timetables-grid");
+      classGrid.innerHTML = activeClasses.map(c => {
+        let rowsHtml = "";
+        for (let p = 0; p < 6; p++) {
+          let tds = `<td class="bg-slate-100 font-bold text-slate-600 text-center text-xs py-1.5 px-1 border border-slate-200">${p + 1}</td>`;
+          for (let d = 0; d < 5; d++) {
+            const cell = state.timetable[c]?.[d]?.[p];
+            const isSelected = state.selectedCell && state.selectedCell.className === c && state.selectedCell.d === d && state.selectedCell.p === p;
+            const isConflict = conflictCells.has(`${c}-${d}-${p}`);
+
+            if (!cell) {
+              tds += `<td onclick="handleCellClick('${c}', ${d}, ${p})" class="bg-red-50 text-red-600 text-[11px] font-bold text-center border border-slate-200 cursor-pointer ${isSelected ? 'cell-selected' : ''}">空き</td>`;
+            } else if (cell.sub === "×") {
+              tds += `<td class="bg-slate-100/70 text-slate-300 text-center text-xs border border-slate-200">―</td>`;
+            } else {
+              const tLabel = formatSlotTeacherLabel(cell, allTeachers);
+              const isCrossHr = cell.mainTeacher && cell.mainTeacher.startsWith("HR_");
+              const isUserLocked = Boolean(cell.userLocked);
+              const cellBg = isConflict
+                ? "cell-conflict"
+                : (isUserLocked ? "bg-amber-50 ring-2 ring-inset ring-amber-400" : (isCrossHr ? "bg-amber-50/60" : (tLabel ? "bg-blue-50/70" : "bg-white")));
+
+              const lockCornerBtn = isUserLocked
+                ? `<button onclick="toggleTimetableCellLock(event, '${c}', ${d}, ${p})" title="🔒 固定中（クリックで解除）" class="text-[11px] leading-none bg-amber-300 hover:bg-amber-400 rounded px-0.5 shadow-2xs">🔒</button>`
+                : `<button onclick="toggleTimetableCellLock(event, '${c}', ${d}, ${p})" title="🔓 自動可（クリックで時間割位置を固定）" class="text-[10px] leading-none opacity-35 hover:opacity-100 transition">🔓</button>`;
+
+              tds += `
+                <td onclick="handleCellClick('${c}', ${d}, ${p})"
+                  title="${tLabel ? `${cell.sub} (${tLabel})` : cell.sub}"
+                  class="${cellBg} ${isSelected ? 'cell-selected' : ''} relative text-center border border-slate-200 py-1 px-0.5 cursor-pointer hover:bg-blue-100/50 transition select-none">
+                  <div class="flex items-center justify-between px-0.5">
+                    <span class="w-3"></span>
+                    <span class="text-xs font-black text-slate-800 leading-tight">${cell.sub}</span>
+                    ${lockCornerBtn}
+                  </div>
+                  ${tLabel ? `<div class="text-[9.5px] font-bold ${isCrossHr ? 'text-amber-800' : 'text-blue-700'} leading-tight mt-0.5 px-0.5 break-words">(${tLabel})</div>` : ''}
+                </td>
+              `;
+            }
+          }
+          rowsHtml += `<tr>${tds}</tr>`;
+        }
+
+        return `
+          <div class="border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
+            <div class="bg-slate-800 text-white px-3 py-2 text-xs font-bold flex justify-between items-center">
+              <span>${c}</span>
+              ${state.shoninClass === c ? '<span class="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded">初任研</span>' : ''}
+            </div>
+            <table class="w-full table-fixed border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-xs">
+                  <th class="w-7 py-1 border border-slate-200">限</th>
+                  ${DAYS.map(d => `<th class="py-1 border border-slate-200">${d}</th>`).join("")}
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      }).join("");
+
+      // 2. 全教員個人別時間割描画
+      const showAllHomerooms = document.getElementById("toggle-all-homeroom-tt")?.checked;
+      const stats = calculateWorkloads();
+      const displayTeachers = allTeachers.filter(t => {
+        if (!t.isHomeroom) return true;
+        if (showAllHomerooms) return true;
+        return (stats[t.id]?.outgoing || 0) > 0;
+      });
+
+      const staffGrid = document.getElementById("staff-timetables-grid");
+      staffGrid.innerHTML = displayTeachers.map(t => {
+        let rowsHtml = "";
+        for (let p = 0; p < 6; p++) {
+          let tds = `<td class="bg-slate-100 font-bold text-slate-600 text-center text-xs py-1.5 px-1 border border-slate-200">${p + 1}</td>`;
+          for (let d = 0; d < 5; d++) {
+            if (!t.days[d]) {
+              tds += `<td class="bg-slate-200/70 text-slate-400 text-[10px] text-center border border-slate-200">休</td>`;
+              continue;
+            }
+
+            const assigned = [];
+            activeClasses.forEach(c => {
+              const cell = state.timetable[c]?.[d]?.[p];
+              if (!cell || cell.sub === "×") return;
+              const effTeachers = getEffectiveTeachersForSlot(c, cell);
+              if (effTeachers.includes(t.id)) {
+                const isOwnClass = t.isHomeroom && t.homeroomClass === c;
+                const isTT = cell.ttTeacher === t.id;
+                assigned.push({
+                  c: c.replace("1組", "").replace("2組", "-2"),
+                  sub: cell.sub,
+                  isOutgoing: t.isHomeroom && !isOwnClass,
+                  isTT: isTT
+                });
+              }
+            });
+
+            if (assigned.length === 0) {
+              tds += `<td class="bg-white text-center border border-slate-200 py-1.5"></td>`;
+            } else if (assigned.length === 1) {
+              const a = assigned[0];
+              const bg = a.isOutgoing ? "bg-amber-100/80" : (a.isTT ? "bg-orange-100/80" : "bg-indigo-50/70");
+              tds += `
+                <td class="${bg} text-center border border-slate-200 py-1 px-0.5">
+                  <div class="text-[11px] font-black ${a.isOutgoing ? 'text-amber-950' : (a.isTT ? 'text-orange-950' : 'text-indigo-900')} leading-tight">${a.c}${a.isOutgoing ? '(出)' : ''}${a.isTT ? '(TT)' : ''}</div>
+                  <div class="text-[10px] font-bold text-slate-700 leading-none mt-0.5">${a.sub}</div>
+                </td>
+              `;
+            } else {
+              tds += `
+                <td class="cell-conflict text-center border border-slate-200 py-1 px-0.5">
+                  <div class="text-[10px] font-black leading-tight">${assigned.map(a => a.c + a.sub).join("/")}</div>
+                </td>
+              `;
+            }
+          }
+          rowsHtml += `<tr>${tds}</tr>`;
+        }
+
+        const headerBg = t.isHomeroom ? "bg-amber-800" : "bg-indigo-900";
+        return `
+          <div class="border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
+            <div class="${headerBg} text-white px-3 py-2 text-xs font-bold flex justify-between items-center">
+              <span>${t.name}</span>
+              <span class="text-[10px] opacity-85">勤務: ${DAYS.filter((_, i) => t.days[i]).join("・")}</span>
+            </div>
+            <table class="w-full table-fixed border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-xs">
+                  <th class="w-7 py-1 border border-slate-200">限</th>
+                  ${DAYS.map((d, i) => `<th class="py-1 border border-slate-200 ${!t.days[i] ? 'text-slate-400' : ''}">${d}</th>`).join("")}
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function handleCellClick(className, d, p) {
+      const cell = state.timetable[className]?.[d]?.[p];
+      if (cell && cell.sub === "×") return;
+
+      if (!state.selectedCell) {
+        state.selectedCell = { className, d, p };
+        renderTimetableTab();
+        return;
+      }
+
+      const prev = state.selectedCell;
+      if (prev.className !== className) {
+        state.selectedCell = { className, d, p };
+        renderTimetableTab();
+        return;
+      }
+
+      if (prev.d === d && prev.p === p) {
+        state.selectedCell = null;
+        renderTimetableTab();
+        return;
+      }
+
+      const temp = state.timetable[className][prev.d][prev.p];
+      state.timetable[className][prev.d][prev.p] = state.timetable[className][d][p];
+      state.timetable[className][d][p] = temp;
+
+      if (state.timetable[className][prev.d][prev.p] && state.timetable[className][prev.d][prev.p].sub !== "×") {
+        state.timetable[className][prev.d][prev.p].userLocked = true;
+      }
+      if (state.timetable[className][d][p] && state.timetable[className][d][p].sub !== "×") {
+        state.timetable[className][d][p].userLocked = true;
+      }
+
+      state.selectedCell = null;
+      renderTimetableTab();
+      showToast(`🔒 ${className}の${DAYS[prev.d]}${prev.p + 1}限と${DAYS[d]}${p + 1}限を入れ替え、固定しました`);
+    }
+
+    // =========================================================================
+    // 8. スプレッドシート貼り付け用（TSV形式）クリップボードコピー
+    // =========================================================================
+    function copyToSpreadsheet() {
+      const lines = [];
+      const activeClasses = getActiveClasses();
+      const allTeachers = getAllTeachers();
+      const stats = calculateWorkloads();
+
+      lines.push("【持ち時数・担当割り振り集計（全教員）】");
+      lines.push(["教員・役職", "持ち時数", "うち出授業", "備考"].join("\t"));
+      allTeachers.forEach(t => {
+        const s = stats[t.id];
+        const teach = Math.round(s.teaching * 10) / 10;
+        const out = Math.round((s.outgoing || 0) * 10) / 10;
+        const note = t.isHomeroom
+          ? (state.shoninClass === t.homeroomClass ? "初任者配置" : `空き${Math.round((28 - teach) * 10) / 10}`)
+          : `上限${t.maxHours}（支援${t.supportHours}含）`;
+        lines.push([t.name, teach, out, note].join("\t"));
+      });
+
+      lines.push("");
+      lines.push("【クラス別時間割】");
+      activeClasses.forEach(c => {
+        lines.push([c, ...DAYS].join("\t"));
+        for (let p = 0; p < 6; p++) {
+          const row = [`${p + 1}校時`];
+          for (let d = 0; d < 5; d++) {
+            const cell = state.timetable[c]?.[d]?.[p];
+            if (!cell || cell.sub === "×") row.push("");
+            else {
+              const tLabel = formatSlotTeacherLabel(cell, allTeachers);
+              row.push(tLabel ? `${cell.sub}(${tLabel})` : cell.sub);
+            }
+          }
+          lines.push(row.join("\t"));
+        }
+        lines.push("");
+      });
+
+      lines.push("【教員別・専科別 週間時間割】");
+      allTeachers.forEach(t => {
+        lines.push([t.name, ...DAYS].join("\t"));
+        for (let p = 0; p < 6; p++) {
+          const row = [`${p + 1}校時`];
+          for (let d = 0; d < 5; d++) {
+            if (!t.days[d]) {
+              row.push("休");
+              continue;
+            }
+            const found = [];
+            activeClasses.forEach(c => {
+              const cell = state.timetable[c]?.[d]?.[p];
+              if (!cell || cell.sub === "×") return;
+              if (getEffectiveTeachersForSlot(c, cell).includes(t.id)) {
+                const isTT = cell.ttTeacher === t.id;
+                found.push(`${c.replace("1組", "").replace("2組", "-2")} ${cell.sub}${isTT ? "(TT)" : ""}`);
+              }
+            });
+            row.push(found.join("/"));
+          }
+          lines.push(row.join("\t"));
+        }
+        lines.push("");
+      });
+
+      const tsvText = lines.join("\n");
+      const textarea = document.createElement("textarea");
+      textarea.value = tsvText;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast("スプレッドシート貼付用データをコピーしました！Ctrl+V（貼り付け）でそのまま表になります。");
+      } catch (err) {
+        showToast("コピーに失敗しました", "error");
+      }
+      document.body.removeChild(textarea);
+    }
+  </script>
+</body>
+</html>
